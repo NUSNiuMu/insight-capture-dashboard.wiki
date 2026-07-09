@@ -26,7 +26,7 @@
 
 **验证**：实机校准立即成功——`CALIBRATED insight7_b | anchor_rms=0.4~0.6mm/0.00deg`，20/20 内点，稳定 tracking。锚散布亚毫米级。
 
-**遗留**：`marker_length_m=0.055` 仍是假设——图像只能观测 间距/边长 比值，绝对尺度需拿卡尺量实物 tag 黑边确认；如果实测不是 55mm，`marker_length_m` 和 `marker_separation_m` 要同比例改。deploy/lite 那台机器如果用的是另一块板，需在那台机器上重新验证布局与间距（校准时看 anchor_rms 即可判断）。
+**遗留**：~~`marker_length_m=0.055` 需实物确认~~ → 已确认（标准标定板，实测 55mm），绝对尺度无误。deploy/lite 那台机器如果用的是另一块板，需在那台机器上重新验证布局与间距（校准时看 anchor_rms 即可判断）。
 
 ---
 
