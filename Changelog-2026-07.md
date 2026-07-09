@@ -4,6 +4,20 @@
 
 ---
 
+## 2026-07-09 · Qt 面板 NV12 红外流显示黑白
+
+**提交**：`fae3847`（deploy/lite）/ `d3747c6`（deploy/lite-779） · `scripts/multi_camera_dashboard_qt.py`
+
+**问题**：insight3 机群（红外 infra1 流，NV12 编码）下启动 `open_monitor_dashboard.sh`，Qt 面板画面是黑白的。根因：Qt 版的 `_convert_ros_image` 没有 nv12 分支，走到通用 step 兜底逻辑——它只读 `msg.height` 行数据，恰好就是 NV12 的 Y（亮度）平面，色度（UV 平面）被整个丢弃。Web 版同样的坑 7 月 7 日已在 `8fc6556` 修过（当时实测 insight3_b 有真实逐帧色度，不是无彩信号），但那次只改了 web 版，Qt 版漏了。
+
+**修复**：移植 web 版逻辑到 Qt 版——从数据长度推导真实缓冲行数（部分驱动的 `msg.height` 报的是亮度高度而缓冲有 1.5 倍行数），`COLOR_YUV2RGB_NV12` 全彩解码（Qt 管线内部是 RGB，与 web 版的 BGR 不同）。
+
+**验证**：合成已知色度的 NV12 帧精确还原（橙 [255,128,0]/蓝 [0,128,255]，测试脚本 `test_qt_nv12_decode_20260709.py`）；mono8 灰度直通不受影响；实机重启 Qt 面板截图确认 insight3_a/b 全彩显示。
+
+**教训**：双端（web/Qt）共用的解码逻辑分裂在两处实现，修一处漏一处——第二次踩了。后续值得把图像解码统一抽到共享模块。
+
+---
+
 ## 2026-07-09 · 板几何配置错误：历史校准精度差的真正根因
 
 **提交**：`ab185ba`（deploy/lite-779）/ `b87cadc`（deploy/lite） · `scripts/live_alignment.py`、`config/board_calibration.json`
