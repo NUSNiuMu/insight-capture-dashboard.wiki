@@ -4,6 +4,32 @@
 
 ---
 
+## 2026-07-09 · 板几何配置错误：历史校准精度差的真正根因
+
+**提交**：`ab185ba`（deploy/lite-779）/ `b87cadc`（deploy/lite） · `scripts/live_alignment.py`、`config/board_calibration.json`
+
+**现象**：精度重构上线后，把 insight7_b 对着标定板校准，一个样本都收集不到（stage 一直 `pnp_fail`）。
+
+**排查过程**（对着 7_b 实时帧逐步下钻）：
+
+1. tag 检测正常（30 块），但新加的 RANSAC 求解 0 内点，连 IPPE/EPNP/SQPNP 都全灭，8px 阈值也不行；
+2. 老的 `estimatePoseBoard` "能出解"，但用它的解反投影 `matchImagePoints` 的配对，残差 **~110px**——说明这个解本身就是垃圾，只是老代码没有任何质量指标，从来没人发现；
+3. 用逐 tag 独立位姿（IPPE_SQUARE）重建实物板几何：**tag 中心间距实测 85.6mm，配置推算 71.5mm**（marker 55 + separation 16.5）——间距配置错了约 20%；
+4. 修正间距后仍失败 → 继续查布局：**实物板每行内的 id 是从右往左排的**（id+1 沿 tag 自身 -x 方向），是 GridBoard 标准假设的行内镜像。镜像布局无法被任何刚体位姿拟合，这才是所有求解器全灭的原因。
+
+**结论**：`board_calibration.json` 的板几何从一开始就和实物不符（布局镜像 + 间距错 20%）。之前所有校准用的都是 ~110px 残差的垃圾板位姿——**这就是"校准精度不够"的根本原因**。新加的重投影门控其实工作正常：它正确地拒绝了垃圾解，把这个潜伏的配置错误暴露了出来。
+
+**修复**：
+
+- 新配置键 `board_id_layout: "standard" | "row_mirrored"`，`row_mirrored` 时用行内反向的物点重建板对象；
+- `marker_separation_m: 0.0165 → 0.0305`（实时帧上扫描 27–34mm，内点数峰值、单点中位误差最低点均在 30.5mm）。
+
+**验证**：实机校准立即成功——`CALIBRATED insight7_b | anchor_rms=0.4~0.6mm/0.00deg`，20/20 内点，稳定 tracking。锚散布亚毫米级。
+
+**遗留**：`marker_length_m=0.055` 仍是假设——图像只能观测 间距/边长 比值，绝对尺度需拿卡尺量实物 tag 黑边确认；如果实测不是 55mm，`marker_length_m` 和 `marker_separation_m` 要同比例改。deploy/lite 那台机器如果用的是另一块板，需在那台机器上重新验证布局与间距（校准时看 anchor_rms 即可判断）。
+
+---
+
 ## 2026-07-09 · 校准精度重构：逐样本锚定 + RANSAC 板位姿 + 质量门控
 
 **提交**：`755c581`（deploy/lite-779）/ `5a78060`（deploy/lite） · `scripts/live_alignment.py`、`config/board_calibration.json`
