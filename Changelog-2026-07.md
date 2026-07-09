@@ -4,6 +4,43 @@
 
 ---
 
+## 2026-07-09 · 恢复板几何修复与精度重构（独立复验），并修平面板双解翻转（IPPE 消歧）
+
+**提交**：`3bc867c` + `e6511b2`（deploy/lite）/ `b4f934c`（deploy/lite-779，仅 IPPE，几何修复该分支未被 revert） · `scripts/live_alignment.py`、`config/board_calibration.json`
+
+**背景**：deploy/lite 分支上，7 月 9 日白天的板几何修复（`b87cadc`）和精度重构（`5a78060`）被 revert（`36a2f6f`/`c456562`），理由是"板是官方的、参数按官方给的"。用户反馈校准依旧很不精确、可用视角苛刻。
+
+**复验（与白天不同的独立方法）**：不复用之前的逐 tag IPPE 测量，改用**纯平面单应、不依赖相机内参**的方法，在两张保存的 insight7_b 实拍帧（29/27 块 tag）上重测：
+
+- gap/L 比例实测 0.554–0.576，配置 16.5/55=0.30 —— 与白天结论一致；
+- 行内 id 顺序与 tag 自身 x 轴相反（row-mirrored），两帧一致。
+
+四种板模型 A/B 拟合（全角点重投影 RMS，`test_board_model_ab_20260709.py`）：
+
+| 板模型 | board_frame | board_frame2 |
+|---|---|---|
+| 标准布局 + S=16.5mm（revert 后配置） | 120.2 px | 115.4 px |
+| 镜像布局 + S=30.5mm（被 revert 的修复） | **2.4 px** | **2.2 px** |
+
+**与"官方板"的和解**：板确实是官方 Kalibr AprilGrid（tagSize=55/tagSpacing=0.3，见《校准原理与参数》），**官方参数没错，错的是语义换算**——OpenCV `marker_separation_m` 要填检测黑框之间的距离（≈30.5mm），不是 Kalibr 规格页的白色通道 16.5mm；Kalibr/apriltag 的 id 起点与角点顺序约定透过 OpenCV GridBoard 视角看就是 row_mirrored。据此恢复两个被 revert 的提交（revert-of-revert），生产求解路径实测内点 RMS 1.29/1.36px，2.0px 门控通过有余量，白天"零样本"症状不会复发。
+
+**新修复（IPPE 双解消歧）**：平面板 PnP 有两个解，`solvePnPRansac(ITERATIVE)` 只返回一支，斜视角下经常落到错误分支，且**翻转解也能通过重投影门控**混进样本窗口——这是"可用校准视角苛刻"的主要残留原因。改为在 RANSAC 内点上用 `solvePnPGeneric(SOLVEPNP_IPPE)` 取双解，按残差选分支；若次优分支也在门控内、残差在最优 1.4 倍内且转角差 >20°（真歧义视角），整帧丢弃。
+
+**验证**（蒙特卡洛视角扫描，60 轮/格，0.4px 噪声 + 5% 离群 tag，`test_view_angle_sweep_20260709.py`，通过率/翻转率）：
+
+| 倾角/距离 | 修复前 | 修复后 |
+|---|---|---|
+| 40° / 2m | 93% / 7% | 100% / 0% |
+| 55° / 2m | 42% / 58% | **93% / 2%** |
+| 65° / 2m | 2% / 98% | **90% / 2%** |
+| 75° / 2m | 0% / 100% | **90% / 0%** |
+
+接受解的中位转角误差 ≤0.3°、平移毫米级；实拍帧回归不变。可用视角从约 ±40° 扩展到约 ±75°（近距离大倾角受板出画幅的物理限制）。
+
+**运维**：旧状态文件是错误板模型算出的垃圾解，已移到 `live_alignment_state.json.bak-20260709-wrongboard`，**需要重新做一次现场校准**。另发现容器日志流 16:53 起断流（早于本次改动），`docker compose down + up` 重建后恢复。页面 Playwright 无头验证 0 console error。
+
+---
+
 ## 2026-07-09 · Qt 面板 NV12 红外流显示黑白
 
 **提交**：`fae3847`（deploy/lite）/ `d3747c6`（deploy/lite-779） · `scripts/multi_camera_dashboard_qt.py`
