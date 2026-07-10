@@ -14,44 +14,59 @@
 config/
   cameras.json                # 机群配置：相机列表/话题/布局/ROS_DOMAIN_ID（分支间不同！）
   board_calibration.json      # AprilTag 板规格 + 对齐门控参数（分支间不同！）
+  rosbag_storage_sqlite3.yaml # 录制 sqlite 存储参数（WAL + synchronous=OFF，断电恢复用）
   alignment/live_alignment_state.json   # 运行时产物：持久化的对齐解，勿提交
 scripts/
   multi_camera_dashboard_web.py   # ★ 主后端：ROS2 订阅 + aiohttp API/WS + 各功能页后端
   multi_camera_dashboard_qt.py    # Qt 原生监控窗口（左半屏，配显示器用）
+  webrtc_stream.py                # [jetson-nx] 硬件 H.264 WebRTC 相机流
   live_alignment.py               # 对齐标定 Mixin：AprilTag 检测→板位姿→VIO 锚定
   session_alignment.py            # 位姿/变换数学工具（四元数、插值、平均）
   camera_setup.py                 # cameras.json 解析、话题名拼装（被各脚本共用）
   gripper_tracking.py / gripper_calibrate.py   # 夹爪开合跟踪与标定
   hand_overlay.py                 # 手部关键点覆盖层（vision_msgs）
   inprocess_bag_writer.py         # 进程内 rosbag 录制
-  post_processing.py              # 录制后处理/轨迹优化流水线
+  post_processing.py              # 录制后处理/轨迹优化流水线 + 断电孤儿恢复（RecordingManager）
+  check_bag.py                    # 录制完整性检查（bag 是否可读、掉帧统计）
   perf_tracker.py                 # CPU 分解统计
   monitor_camera_topics.py        # 相机 topic 接收健康度监控工具
-  run_dashboard.sh                # ★ 部署入口：compose up + 健康检查 (+--jetson 拉 kiosk)
+  run_dashboard.sh                # ★ 开发机启动入口：compose up + 健康检查 (+--jetson 拉 kiosk)
+  setup_host.sh                   # 全新设备一次性宿主机配置（sysctl、相机重启 unit、build）
+  reboot_cameras.sh + systemd/insight-camera-reboot.service   # 开机自动重启相机
+  build_release.sh                # ★ 打客户发布包：镜像 tar + deploy/ 部署包，见下
   open_web_3d_right.sh            # 容器内拉起 kiosk Chromium（全屏 3D 页）
   open_monitor_dashboard.sh       # 宿主机拉起 Qt 监控窗口
 web_dashboard/
   src/                        # 前端源码（改这里）
   dist/                       # 构建产物（提交进仓库，后端直接伺服）
-  build.js                    # src → dist 构建脚本
-Dockerfile / docker-compose.yml   # 镜像与容器编排（bind-mount 本目录）
+  build.js                    # src → dist 构建脚本；无 node 的设备用 cp 手动复现同等效果
+deploy/                       # 客户部署包源文件：docker-compose.yml、update.sh、README.md（见下）
+docs/USAGE.md                  # 客户使用手册（日常操作/故障排查，不含安装步骤）
+Dockerfile / docker-compose.yml   # 开发机镜像与容器编排（bind-mount 本目录）
 bags/  rosbags/  runs/  data/  outputs/   # 录制数据与派生产物（未跟踪）
 assets/models/                # 3D 模型（glb/stl）
-looper_cli/                   # 相机设备 OTA/管理 CLI（独立小工具）
+looper_cli/                   # 相机设备 OTA/管理 CLI（独立小工具，一次只对一台相机操作）
 ```
+`[jetson-nx]` 标记的文件只在 `deploy/jetson-nx` 分支存在，其他分支没有属正常。
 
 ## 部署形态（重要，动手前先看）
 
-- 本仓库目录被 `docker-compose.yml` **bind-mount 进 `insight-dashboard` 容器**，容器内路径为 `/workspaces/insight_capture`。改宿主机文件 = 改容器内文件，Python 代码改动重启容器即生效（`docker compose restart insight-dashboard`），**不需要重新 build 镜像**。
-- 因此**不要在这个工作目录里随意 `git checkout` 切分支**——正在运行的后端读的就是这个目录，切分支会当场换掉配置和代码。需要操作其他分支时用 `git worktree add` 建临时工作区。
-- 只有改了 `Dockerfile`（如新增 apt/pip 依赖）才需要 `docker compose build`。症状：容器崩溃重启循环 + 日志报 "rclpy is not available"，多半是代码 import 了新消息包（如 vision_msgs）而旧镜像没装——那个 try/except 会把一切 import 失败误报成 rclpy 缺失（见 multi_camera_dashboard_web.py 顶部）。
+**两套 compose 文件，用途不同，改运行时配置两边都要看：**
+
+- 根目录 `docker-compose.yml`：**开发机用**，`build:` 现场编译 + bind-mount 整个仓库进 `insight-dashboard` 容器（容器内路径 `/workspaces/insight_capture`）。改宿主机文件 = 改容器内文件，Python 代码改动重启容器即生效（`docker restart insight-dashboard`），**不需要重新 build 镜像**。只有改了 `Dockerfile`（新增 apt/pip 依赖）才需要 `docker compose build`——症状：容器崩溃重启循环 + 日志报 "rclpy is not available"，多半是代码 import 了新包而旧镜像没装，那个 try/except 会把一切 import 失败误报成 rclpy 缺失（见 multi_camera_dashboard_web.py 顶部）。**`docker exec ... apt-get install` 临时装的包只活在当前容器实例里，容器被删/重建就没了**——验证完必须把依赖写进 Dockerfile 并 `docker compose build` 落地，否则下次重建容器功能会静默消失。
+- `deploy/docker-compose.yml`：**客户机用**，跑镜像里烤好的代码（`image: insight-dashboard:${INSIGHT_VERSION}`，无 `build:`、无源码 mount，只挂 `rosbags/`、`config/`、`outputs/`、`runs/` 等数据目录），换镜像不动客户数据。
+- 因此**不要在开发机工作目录里随意 `git checkout` 切分支**——正在运行的后端读的就是这个目录，切分支会当场换掉配置和代码。需要操作其他分支时用 `git worktree add` 建临时工作区。
+- 客户镜像怎么打包发布、全新设备怎么首装：`scripts/build_release.sh`（开发者打包）/ `deploy/update.sh`（客户升级）/ `scripts/setup_host.sh`（全新设备宿主机准备）是三个关键入口脚本，详见部署专题文档。
 
 ## 分支模型
 
-- `deploy/lite-779`：**本机（779）在用的分支**，insight7_a / insight7_b / insight9_a 彩色相机机群，走 `color_compressed` 流。
-- `deploy/lite`：另一台部署机的分支，insight3_a / insight3_b 红外相机机群，走 `infra1` 流。
-- 两分支**只应相差 `config/cameras.json` 和 `config/board_calibration.json`**（机群配置）。代码修复要同时进两个分支：先提交到当前分支，再 cherry-pick 到另一个（用临时 worktree，原因见上）。
+- `deploy/jetson-nx`：insight3_a / insight3_b 红外相机机群（`infra1` 流）+ insight9_a，源自 `deploy/lite`。专属能力：COLMAP（CUDA sm_87）编译进镜像、`/optimization` 开箱即用、WebRTC 硬件 H.264 显示、断电录制恢复——这些不在 `deploy/lite`/`deploy/lite-779` 里，通用 bug 修复才需要跨分支同步。
+- `deploy/lite`：另一台红外机群部署机的分支（同款相机配置，无上述 jetson-nx 专属功能）。
+- `deploy/lite-779`：779 设备在用的分支，insight7_a / insight7_b / insight9_a 彩色相机机群，走 `color_compressed` 流。
+- 三分支**日常应只有 `config/cameras.json` 和 `config/board_calibration.json`（机群配置）不同**；通用修复要 cherry-pick 到全部相关分支（先提交到当前分支，再用临时 worktree cherry-pick，原因见上）。
 - `main` 是 PR 目标分支。
+- **当前设备在用哪个分支不要假设，先 `git branch --show-current` 确认**——本页曾经默认写死"本机=779"，结果在 jetson-nx 设备上直接读错，后来才发现对不上。
+- push 权限因设备而异：有的设备没配 GitHub 凭据只能用户手动推，有的设备（含仓库级 `core.sshCommand` 指向自定义 key）可以直接推——遇到 push 失败先查 `git config core.sshCommand` 和 `user.name`/`user.email` 有没有在当前仓库（含 wiki clone，是独立的 git 配置）设置。
 
 ## 前端构建
 
@@ -68,6 +83,9 @@ looper_cli/                   # 相机设备 OTA/管理 CLI（独立小工具）
 - rclpy 进程对 SIGTERM 处理不可靠，`timeout` 命令杀不干净会挂住；测试时用 `nohup ... &` + `kill -INT` 的方式。
 - `ros2 node list` 偶尔显示重复的同名节点，先 `ros2 daemon stop` 清缓存再看，多为 CLI 缓存假象而非真的僵尸参与者。
 - 实用工具：`scripts/monitor_camera_topics.py` 实时监控三路相机 topic 接收健康度（fps / 最大帧间隔 / 掉线计数）。
+- 录制存储用 WAL + `synchronous=OFF`（`config/rosbag_storage_sqlite3.yaml`）：断电只丢最后几秒未刷盘数据，不会整包损坏；`synchronous=NORMAL` 实测过，checkpoint fsync 会把图像写入卡出两位数丢帧率，不要改回去。开机自动扫描 `rosbags/_staging/` 抢救断电孤儿。
+- 回放期间"来源"（实时 vs 回放）由**话题名**决定，不是时间戳（相机时间戳是开机相对时钟，判断不了）：`ros2 bag play --remap` 把回放话题改到 `/bagplay/...`，dashboard 对每个显示话题都有一份常驻影子订阅。加新的相机/位姿话题到显示路径时记得同步加影子订阅，否则那路数据回放时不显示。
+- `ros2 bag convert`（断电孤儿合并会用到）观察到非确定性段错误——同一份数据时崩时不崩，像 rosbag2 关闭竞态而非数据本身损坏；崩溃的 convert 可能留下带 metadata.yaml 的"看似完整"输出，与它的 staging 源目录并存时不可信，要单独验证。
 
 ## 测试要求
 
