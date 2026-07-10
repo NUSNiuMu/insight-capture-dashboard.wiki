@@ -4,6 +4,20 @@
 
 ---
 
+## 2026-07-10 · Bags 列表加载慢：metadata.yaml 换 libyaml C 解析器（10 倍提速）
+
+**提交**：`cedd77e`（deploy/lite）/ `dbeb440`（deploy/lite-779） · `scripts/post_processing.py`
+
+**问题**：`/bags` 页面随包数量增多线性变慢。profile 定位：`/api/rosbags` 97% 耗时在 `yaml.safe_load` 的纯 Python 解析器（Jetson 上每个 metadata.yaml ~34ms，13 个小文件 93 万次函数调用）；目录大小递归、状态检查均为微秒级。注意：页面上的 msgs 统计是 metadata.yaml 里的现成字段，去掉它不会变快。
+
+**修复**：`_read_bag_metadata` 改用 `yaml.CSafeLoader`（libyaml，容器内可用），无 libyaml 的 PyYAML 回退 `SafeLoader`。
+
+**验证**：容器内 13 包实测 `list_rosbags` 360ms→33ms（每文件 34ms→3.2ms）；输出字段逐字节一致；重启后端后 `/api/rosbags` 端到端 ~80ms。
+
+**待办（可选）**：若包数量继续增长，可再加 mtime 缓存（录完的包 metadata 永不变），把重复访问降到近零。
+
+---
+
 ## 2026-07-10 · 轨迹评分重构：机群定标 log 域主分 + 尖峰分档罚分（面向训练数据筛选）
 
 **提交**：`b40c51d`（deploy/lite）/ `202f556`（deploy/lite-779） · `scripts/traj_score.py`、`scripts/multi_camera_dashboard_web.py`、`web_dashboard/src/{app.js,scoring.html}`
