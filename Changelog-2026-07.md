@@ -4,6 +4,40 @@
 
 ---
 
+## 2026-07-10 · 轨迹评分重构：机群定标 log 域主分 + 尖峰分档罚分（面向训练数据筛选）
+
+**提交**：`b40c51d`（deploy/lite）/ `202f556`（deploy/lite-779） · `scripts/traj_score.py`、`scripts/multi_camera_dashboard_web.py`、`web_dashboard/src/{app.js,scoring.html}`
+
+**问题**：评分两极分化——不是满分就是很低。旧公式 `score = min(100, ref_cov / max_trace × 100)` 有三个叠加缺陷：整包分数由**最差一帧**决定（极值统计）；1/x 双曲映射 + 100 封顶（好包全挤在 100，差一点就急坠）；ref_cov 手动填写（历史结果里同一包出现过 66.72 和 100.0 两个分，因为两次填了不同 ref）。在机群 33 个 bag×相机 历史样本上：29 个 ≥90，其余 ≤50。
+
+**新模型**（定位是训练数据筛选，episode 整段使用）：
+
+- **主分**：整体协方差水平 `L = (log10 p50 + log10 p90)/2`，经机群定标的 z 分数过 logistic——定标锚取自本机群 bag 历史（2026-07-10，33 样本：median_L=-3.743≈1.8e-4，稳健 σ=0.412 个数量级），机群中位包落 ~75 分，分数自然呈钟形分布。定标值写死在脚本常量里（机群/环境大变时需重定标，跨定标的分数不可比）。
+- **尖峰按时间结构分档**（阈值 = 自身中位数 ×8，按连续段分组）：**瞬时**（≤2 帧）每段扣 1.5、封顶 5——孤立毛刺不毁好包；**成段**（≥3 帧）每占录制时长 1% 扣 12、不设上限——时间相关的位姿污染会毒化 BC 训练标签（UMI 系管线对此直接弃用数据）；任何 >1s 的坏段额外把总分封顶 40（episode 级作废语义）。
+- **分项透明**：JSON/报告/前端卡片输出 base_score、两类罚分、坏段数/时长/最长段、usable_fraction、定标参数；scoring 页删除 ref_cov 输入框及其 API 链路。
+
+**验证**（全量 33 样本回归 + 端到端）：
+
+- 分布：20 段:1 / 30 段:3 / 40 段:4 / 50 段:4 / 60 段:5 / 70 段:3 / 80 段:8 / 90 段:5（旧公式 29 个挤在 90+）。
+- 关键案例：孤立 2 帧毛刺 88→86.5（旧公式砍到 46.5）；两段共 0.79s（2.3% 时长）持续劣化 86.6→58.9 落"需复查"档（该案例实测坏段结构：0.52s 峰值 47× 中位 + 0.50s 峰值 16× 中位）。
+- 端到端：重启后端 → `/api/scoring/run` 真实跑分 → Playwright 验证卡片渲染分项、0 console error。测试脚本 `test_score_formula_ab_20260710.py`、`test_traj_score_regression_20260710.py`。
+
+**后续**：若训练管线改为切片（clip）使用，可放宽成段罚分/episode 封顶，改为输出坏段时间戳供切片避开（usable_fraction 字段已就位）。
+
+---
+
+## 2026-07-10 · 小修集：Recording 页自身导航标签、删除 Sync-to-Host 与标定板参数编辑、kiosk 启动报错降噪
+
+**提交**：`0b4a27d` + `a1872dc`（deploy/lite）/ `ded4f92` + `fdbbe35`（deploy/lite-779）
+
+- **Recording 页导航缺自身标签**：七个页面里唯独 recording.html 的导航没有自己的 Recording 项，补齐（带 `aria-current`）。
+- **删除 Sync Latest To Host**：Recording 页按钮/状态行、Settings 页 rosbag remote sync 面板、app.js 相关函数与 CSS 全部移除（功能不需要；后端 API 路由保留未动，`sync_rosbag_to_host` 配置本就是 false）。
+- **删除 Settings 标定板参数编辑面板**：该表单读写的 `max_translation_std_m`/`max_rotation_std_deg` 是精度重构已废弃的旧键，留着只会把改对的配置写坏。
+- **kiosk 启动报错降噪**：容器内无 D-Bus/Google 账号，Chromium 每次启动刷屏 UPower/GCM/组件更新/设备端模型下载错误。加 `--disable-background-networking --disable-component-update --disable-sync --disable-features=OptimizationGuideOnDeviceModel` 从源头关闭，残余 stderr 重定向到 `/tmp/insight-kiosk-chrome.log`（`INSIGHT_KIOSK_LOG` 可覆盖）。
+- 验证：Playwright 全 7 页 0 console error、删除元素不在 DOM；kiosk 用伪 DISPLAY 触发失败路径确认终端干净、错误进日志。
+
+---
+
 ## 2026-07-09 · 校准精度重构定稿：逐样本锚定 + RANSAC/IPPE 板位姿 + 板几何修正 + 质量门控
 
 > 本条汇总当天三轮迭代（精度重构 → 上线后板几何报错排查 → revert → 复验后重新应用 + 新增 IPPE 消歧）的**最终生效版本**。方法与参数细节见专题页《[校准原理与参数](校准原理与参数)》，本条只记录问题、结论与验证数据。
