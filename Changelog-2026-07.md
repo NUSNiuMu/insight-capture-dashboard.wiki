@@ -46,7 +46,7 @@
 
 **提交**：`0b4a27d` + `a1872dc`（deploy/lite）/ `ded4f92` + `fdbbe35`（deploy/lite-779）
 
-- **Recording 页导航缺自身标签**：七个页面里唯独 recording.html 的导航没有自己的 Recording 项，补齐（带 `aria-current`）。
+- **Recording 页导航缺自身标签**：七个页面里唯独 recording.html 的导航没有自己的 Recording 项，补齐（带 `aria-current`）。后续修订（`87cf9e4`/`0503717`）：当前页高亮 CSS 原只写给 `.page-nav`，recording 页的 `.recording-page-links` 没吃到，补规则统一，Playwright 验证三页 computed color 一致。
 - **删除 Sync Latest To Host**：Recording 页按钮/状态行、Settings 页 rosbag remote sync 面板、app.js 相关函数与 CSS 全部移除（功能不需要；后端 API 路由保留未动，`sync_rosbag_to_host` 配置本就是 false）。
 - **删除 Settings 标定板参数编辑面板**：该表单读写的 `max_translation_std_m`/`max_rotation_std_deg` 是精度重构已废弃的旧键，留着只会把改对的配置写坏。
 - **kiosk 启动报错降噪**：容器内无 D-Bus/Google 账号，Chromium 每次启动刷屏 UPower/GCM/组件更新/设备端模型下载错误。加 `--disable-background-networking --disable-component-update --disable-sync --disable-features=OptimizationGuideOnDeviceModel` 从源头关闭，残余 stderr 重定向到 `/tmp/insight-kiosk-chrome.log`（`INSIGHT_KIOSK_LOG` 可覆盖）。
