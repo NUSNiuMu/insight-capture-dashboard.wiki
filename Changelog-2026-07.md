@@ -4,6 +4,57 @@
 
 ---
 
+## 2026-07-10 · 断电录制恢复：WAL 写入 + 开机自动回收 _staging 孤儿
+
+**提交**：`8f05756`（deploy/jetson-nx） · `config/rosbag_storage_sqlite3.yaml`、`scripts/post_processing.py`、`scripts/inprocess_bag_writer.py`、`scripts/multi_camera_dashboard_web.py`、`Dockerfile`
+
+**问题**：录制中断电，一次录制会丢两遍——rosbag2 sqlite 默认 `journal_mode=MEMORY, synchronous=OFF`，断电后 .db3 直接 "database disk image is malformed"；且录制只有在优雅停止时才会从 `rosbags/_staging/<名字>/` merge 成正式 bag，断电后 staging 目录永远躺在那里，bag 列表看不到（用户上午的三次断电测试共 13GB 数据全部处于这个状态，这也是"录制失败"观感的来源——录制启动本身没有 bug，空 bag 名走默认命名经 API 和 Playwright UI 双路验证均正常）。
+
+**修复**：
+
+- 所有录制写入端（`ros2 bag record` 子进程 + 进程内图像写入器）统一走 `config/rosbag_storage_sqlite3.yaml`：`journal_mode=WAL, synchronous=NORMAL`，断电最多丢最后未同步的事务；
+- 后端启动时后台线程回收 staging 孤儿：只缺 metadata.yaml 的部分 `ros2 bag reindex`；数据库损坏的用 `sqlite3 .recover` 流式重建（进程管道直连，不在内存里攒 GB 级 SQL）；救回的部分统一 merge 成正式 bag；merge 段错误时逐部分探测、剔除毒部分（实测遇到 1 例）；救不回的数据留在 staging 供取证，绝不删除。
+
+**验证**（全部用真实断电产物）：三个孤儿——全损坏组救回 53.4 万条消息且 `check_bag` RESULT OK；元数据完好组 7/7 直接 merge OK；混合组 6/7 恢复（毒部分被隔离，含全部 VIO/IMU 话题）。实弹两轮：录制中 `docker kill`（等效断电）→ 重启后自动 7/7 恢复、无一损坏。
+
+**调参记录（重要）**：先试的 `synchronous=NORMAL` 被实测否决——checkpoint fsync 在名义负载下把图像写入线程卡出 32-54% 丢帧（最长 12.3s 空洞，双相机同刻）；改为 `synchronous=OFF`（提交 `945033c`）后干净录制 0 丢帧。WAL 帧自带校验和，断电后撕裂的尾部会被自动丢弃，崩溃一致性不依赖 fsync；代价是断电额外丢 OS 未刷盘的最后几秒。sync=OFF 下断电重测：7/7 恢复，check_bag 仅 0.37-0.61% 丢帧且全在录制开头订阅暖机段，切断点无丢失。
+
+---
+
+## 2026-07-10 · 回放全程黑屏修复：开机相对时间戳永远不落在 bag 的纪元时间范围内
+
+**提交**：`ac3b635`（deploy/jetson-nx） · `scripts/multi_camera_dashboard_web.py`
+
+**问题**：回放期间相机面板全程冻结（fps=0，一帧都不显示）。Insight 相机的消息头时间戳来自设备开机时钟（开机后几分钟，非纪元时间），而回放门控 `_in_bag_range` 拿它与 bag 元数据的纪元时间范围（录制当天的真实日期）比较——所有回放帧和位姿永远不在范围内，全部被丢弃。
+
+**修复**：时间戳早于 2000 年的判定为开机相对时钟（不携带日期信息、无法做范围判断），直接放行；bag 时间范围读不出来时同理。取舍：实时相机与回放同时推流时两路会在同一话题上交错显示——但比什么都不显示强。
+
+**验证**：回放 `insight_record_20260709_143315`，物理断开的 insight3_b 从全程 0 fps 变为 20-30 fps 纯回放帧；playback_mode 与状态迁移不受影响。
+
+---
+
+## 2026-07-10 · WebRTC 硬件 H.264 显示链路（相机面板不再靠 HTTP 轮询逐帧拉图）
+
+**提交**：`68bf182`（deploy/jetson-nx） · `scripts/webrtc_stream.py`（新增）、`scripts/multi_camera_dashboard_web.py`、`web_dashboard/src/{app.js,styles.css}`、`Dockerfile`
+
+**问题**：显示链路（50ms JSON 轮询 + 每帧一次 HTTP GET + 浏览器 CPU 软解 JPEG）把面板帧率钉死在轮询频率上且负载下抖动；NVJPEG 只加速了后端编码这一半，浏览器端从未受益。这也是"性能更强的 Orin NX 看起来反而比 nano 卡"的根因——nano 100ms 轮询节奏均匀，NX 50ms 轮询在软渲染 kiosk 里节奏抖动，人眼对帧间隔抖动比对平均帧率敏感。
+
+**修复**：裸流相机走 `appsrc → nvvidconv → nvv4l2h264enc（硬编）→ webrtcbin`，压缩相机先过 `nvjpegdec`（硬解）；信令走 `/ws/webrtc`；前端每面板 RTCPeerConnection + `<video>`，出帧才切换，连接失败/断线自动回退轮询并退避重试。每观看者独立会话，无人观看零开销。码率按分辨率自适应（insight3 ≈1.6Mbps，insight9 ≈9.4Mbps）。
+
+**验证**：容器内 GStreamer 接收探针对回放流完成完整 offer/ICE/DTLS 握手（offer 含真实 SPS/PPS）；后端扛住 10+ 会话含 3 路并发、握手中途 SIGKILL 客户端、回放反复起停；vendored Chromium 加载页面无 JS 错误并按设计留在轮询。
+
+**已知缺口**：Playwright vendored Chromium 无 H.264 WebRTC 解码（仅 VP8/VP9/AV1，`getCapabilities` 实测），设备屏幕 kiosk 暂仍走轮询——需换带编解码器的 arm64 Chromium（如 xtradeb 构建）并重建镜像；笔记本浏览器立即生效。AV1 硬编可用但 GStreamer 1.20 无 AV1 RTP payloader，H.264 是唯一可行编码。另：后端加了 faulthandler 取证（原生崩溃/SIGTERM 线程栈 → `outputs/backend_crash.log`），因 bring-up 期间出现过两次未解释的后端重启（未再复现）。
+
+---
+
+## 2026-07-10 · 运维：根分区被 27.5GB 的 git tmp_pack 塞满（含 docker build cache 修剪）
+
+**现象**：磁盘 100%（116G 用 110G），Claude Code/后端各种 ENOSPC。定位：`.git/objects/pack/` 里三个 `tmp_pack_*`（11G+11G+5.5G），时间戳为当日 merge/commit 之后——`git gc --auto` 并发触发 repack、赶上磁盘紧张被杀，反复重试越积越大（仓库真实对象库仅 1.32G）。
+
+**处理**：确认无 git 进程占用后删除 tmp_pack（`.git` 29G→2.4G），`git fsck` 通过；另 `docker builder prune --keep-storage 8GB` 回收 13.8G 陈旧 build cache（保住 COLMAP 编译层）。最终磁盘 100%→70%（34G 可用）。**留意**：`rosbags/` 已 19G，宿主机同步已开启，攒多可清。
+
+---
+
 ## 2026-07-10 · Bags 列表加载慢：metadata.yaml 换 libyaml C 解析器（10 倍提速）
 
 **提交**：`cedd77e`（deploy/lite）/ `dbeb440`（deploy/lite-779） · `scripts/post_processing.py`
