@@ -4,6 +4,18 @@
 
 ---
 
+## 2026-07-10 · 手部覆盖层补上同步窗口门控，对齐 PC 参考工具行为
+
+**提交**：`399e8c1`（deploy/jetson-nx） · `scripts/hand_overlay.py`、`scripts/multi_camera_dashboard_web.py`
+
+**问题**：PC 端参考工具 `visualize_hand_landmarks.py`（仓库外的独立工具，注意不在 `scripts/` 下——之前几处注释写得像仓库内文件，容易误导去找，这次一并改正）画骨架前会检查图像帧和关键点帧的时间戳差距，超过 `--max-sync-ms`（默认 120ms）就不画、改显示"kpt out of sync"。dashboard 这边的 `compose_hand_overlay_jpeg` 只有一个宽松得多的 2 秒"话题是否还活着"判断（`HAND_DATA_TIMEOUT_SEC`），两者用途不同——后者用于 Settings 页 API 的 stale 标记，从没检查过关键点帧和它将要画上去的具体图像帧是否时间对齐，手动得快时会看到明显错位的骨架。
+
+**修复**：`compose_hand_overlay_jpeg` 新增 `image_stamp_ns` 参数，超过 `MAX_SYNC_NS=120ms`（与参考工具默认值一致）直接跳过绘制（该帧走普通直通 JPEG），不再画错位骨架。2 秒的宽松判断保持不变，服务于它原本的用途。
+
+**验证**：独立测试（不需要真实相机）覆盖 4 种情况——0ms/119ms 差距正常画、121ms 差距跳过、关键点快照超过 2 秒陈旧独立判定跳过，全部符合预期。
+
+---
+
 ## 2026-07-10 · 回放彻底隔离：回放中不再与在线相机同题交错
 
 **提交**：`f2a25ab`（deploy/jetson-nx） · `scripts/multi_camera_dashboard_web.py`、`scripts/post_processing.py`、`scripts/hand_overlay.py`
