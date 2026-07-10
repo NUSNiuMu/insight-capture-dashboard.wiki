@@ -4,6 +4,20 @@
 
 ---
 
+## 2026-07-10 · kiosk 浏览器正式换成 Firefox，写进 Dockerfile
+
+**提交**：`b4dd4ba`（deploy/jetson-nx） · `Dockerfile`、`scripts/open_web_3d_right.sh`、`scripts/firefox-kiosk-user.js`（新增）
+
+**问题**：设备屏幕的 kiosk 一直用 vendored Playwright Chromium，它完全没有 H.264 解码能力（`RTCRtpReceiver.getCapabilities` 实测只有 VP8/VP9/AV1），导致 WebRTC 相机流永远显示不出来，kiosk 卡死在 JPEG 轮询这条回退路径上——不管后端硬件编码做得多好，设备屏幕都吃不到。
+
+**排查**：一一确认了 arm64 桌面 Linux 生态里几乎没有厂商发 H.264 版本——Microsoft Edge、Brave、Vivaldi、xtradeb PPA 全部没有 arm64 构建（查各自仓库源都是空包列表/404）。Mozilla 是唯一还在维护 arm64 官方版的厂商，而且 Firefox 专门为 WebRTC 场景内置了 Cisco 出钱买专利的 OpenH264 插件，正好是这个用途。
+
+**修复**：Dockerfile 拉取固定版本的 Firefox 官方发布包（152.0.5，钉版本号保证可复现构建）到 `/opt/firefox`，装齐运行时依赖（`libgtk-3-0`/`libx11-xcb1`/`libasound2`），烤进一份 kiosk profile（压掉首次运行的各种弹窗——kiosk 没人在键盘前点"继续"）。`open_web_3d_right.sh` 改成直接起 Firefox `--kiosk`，去掉了之前临时验证阶段的"有 Firefox 就用，没有就退回 Chromium"双路径逻辑——现在 Firefox 就是唯一的 kiosk 浏览器，Chromium（Playwright 那份）只保留给无头页面验证用（截图、查 console error）。
+
+**验证**：全新镜像重新构建、容器整个重建（不是复用旧容器），走真实的生产脚本路径在宿主机真实的 `:0` 显示器上拉起——Babylon.js GPU 场景正常渲染，无缺依赖报错，无 sandbox 崩溃。
+
+---
+
 ## 2026-07-10 · 手部覆盖层补上同步窗口门控，对齐 PC 参考工具行为
 
 **提交**：`399e8c1`（deploy/jetson-nx） · `scripts/hand_overlay.py`、`scripts/multi_camera_dashboard_web.py`
