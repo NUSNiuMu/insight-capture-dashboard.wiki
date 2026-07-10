@@ -4,6 +4,18 @@
 
 ---
 
+## 2026-07-10 · 回放彻底隔离：回放中不再与在线相机同题交错
+
+**提交**：`f2a25ab`（deploy/jetson-nx） · `scripts/multi_camera_dashboard_web.py`、`scripts/post_processing.py`、`scripts/hand_overlay.py`
+
+**问题**：上一条回放黑屏修复（`ac3b635`）代价是"实时相机与回放同时推流时两路会交错显示"——相机时间戳是开机相对时钟，无法从时间戳判断消息来源，之前干脆放行一切。用户明确这不可接受：回放必须只显示录制内容，与是否物理拔了相机无关。
+
+**修复**：来源判断从"猜时间戳"改成"看话题"——`PlaybackManager.start()` 用 `ros2 bag play` 自带的 `--remap`（rosbag2 自己的话题改名，不是通用 ROS remap，录制话题是否绝对路径都适用）把每个要显示的话题（相机图像 + 位姿）在回放时改名到 `/bagplay/...`；dashboard 对每个话题额外常驻订阅一份 `/bagplay/...` 的"影子"订阅，复用同一个回调，回调头部一句 `is_live == self._playback_mode` 就把"错误来源"的消息（回放中的实时帧、或回放结束后残留的影子消息）挡在显示之外。camera_info、在线标定、手部覆盖层三个次要通道不单独开影子话题，回放期间直接静默，避免过度工程。原来基于时间戳范围的 `_in_bag_range`/`_bag_time_range` 整体删除——话题身份是确定性的，不再需要启发式。
+
+**验证**：容器内起一个假"实时"发布者，在真实 bag 回放期间持续往 insight9_a 原始话题灌可区分的帧（尺寸异常小），15 秒内轮询 `/api/cameras` 48 次，**零泄漏**；纯回放（无并发实时发布者）回归三路相机帧率正常（20/20/30fps）。
+
+---
+
 ## 2026-07-10 · 断电录制恢复：WAL 写入 + 开机自动回收 _staging 孤儿
 
 **提交**：`8f05756`（deploy/jetson-nx） · `config/rosbag_storage_sqlite3.yaml`、`scripts/post_processing.py`、`scripts/inprocess_bag_writer.py`、`scripts/multi_camera_dashboard_web.py`、`Dockerfile`
