@@ -4,6 +4,22 @@
 
 ---
 
+## 2026-07-12 · bag 回放只有 4-8fps：发送端 UDP 缓冲区没调 + 看门狗误触发，两项一并修复
+
+**提交**：`b0106d5`（deploy/jetson-nx） · `scripts/host_setup.sh`、`scripts/multi_camera_dashboard_web.py`
+
+**背景**：在开发机验证 WebRTC 时发现（相机机群已移到第二台设备，开发机用 bag 回放测试）：实时流 20/30fps 正常，**回放却只有 4-8fps**。
+
+**问题 1 —— 回放慢的根因**：逐层测量,`ros2 topic hz` 显示 bagplay 话题发布端就只有 4.6/7.3Hz（bag 里录的是足额 20/30Hz）,与 kiosk/WebRTC 负载无关（关掉 kiosk 数字不变）,`ros2 bag play` 进程 CPU 也不高。真正原因：07-07 修录制丢帧时只调了**接收端** `rmem`（相机→dashboard 方向）,**发送端** `wmem` 还是内核默认 208KB——而回放的发布方是本机的 `ros2 bag play`,510KB best-effort 大样本突发直接在发送 socket 上被静默丢弃。实时流从来不受影响,因为实时帧的发送方是相机自己的内核,不经过本机的 wmem——这个不对称正是问题藏了这么久的原因。`sysctl -w net.core.wmem_max/default=64MB` 后当场从 4.6/7.3Hz 跳到**精准 20.0/30.0Hz**。已写入 `host_setup.sh` 的 sysctl 文件（幂等检查条件同步加上 wmem,否则已部署设备重跑脚本会误判"已配置"跳过）,两台设备均已持久化落地。
+
+**问题 2 —— 看门狗误触发**：今天上午加的相机掉线看门狗,在"没接相机的机器上放 bag"场景下误触发——回放帧填充了 `camera_frame_times`,bag 播完帧一停,15 秒后看门狗把整个后端重启（实测两次,还顺带杀了 kiosk）。修复：掉线重启新增前置条件"相机 USB 链路（169.254）物理存在"——没有链路,"帧停了"就不是可恢复的链路掉落,重启无意义。修复后连续两轮"播完→帧停"零重启。
+
+**验证**：开发机 kiosk 回放 31 秒 bag,屏幕徽章 **19.8 / 19.1 / 28.3 fps**（修复前 4-5.5/8）,全链路（bag 读取→DDS→dashboard→NVENC→WebRTC→Firefox）满帧。开发机的 WebRTC 也确认打通（镜像重建烤入 kiosk pref + mDNS 解析,ICE 秒连）。
+
+**注意**：第二台设备当前跑的 v1.0.3 镜像还没带看门狗的链路门控修复（它有相机在接,该 bug 触发不了,不紧急）,随下个版本自然带上;它的 wmem sysctl 已经通过重跑 `host_setup.sh` 落地,不依赖镜像版本。
+
+---
+
 ## 2026-07-12 · WebRTC 其实从未连通过："15fps 问题"根因是浏览器 mDNS ICE 候选无法解析
 
 **提交**：`d52c090` + `c680ddf`（deploy/jetson-nx，发布为 v1.0.3） · `scripts/webrtc_stream.py`、`scripts/firefox-kiosk-user.js`
