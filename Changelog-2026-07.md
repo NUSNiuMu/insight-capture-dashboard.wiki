@@ -4,6 +4,26 @@
 
 ---
 
+## 2026-07-12 · 部署包改为解压到不带版本号的常驻目录 + 第二台设备全功能实测通过
+
+**提交**：`e75eee2`（deploy/jetson-nx） · `scripts/build_release.sh`、`docs/DEPLOYMENT.md`、`deploy/README.md`
+
+**问题**：部署包解压出来的目录名带版本号（`insight-dashboard-deploy-v1.0.0`），但这个目录并不随升级更换——它是设备的**常驻安装根目录**，`.env`、`config/`、`rosbags/`、`outputs/` 都在里面越积越多。常驻目录用版本化名字，意味着每台新装设备落在不同路径（systemd unit 的 ExecStart、文档、肌肉记忆全都跟着错位），还会误导人以为目录名反映当前运行版本（其实 `.env` 才是）。
+
+**修复**：`build_release.sh` 打包的顶层目录改为固定的 `insight-dashboard-deploy/`，版本号只保留在 tar 文件名和镜像 tag 上；`deploy/README.md` 首装说明补上之前漏掉的 `host_setup.sh` 一步。已在第二台设备上把在用安装目录实际改名并重跑 `host_setup.sh`（systemd unit 路径自动改写跟随），确认无缝。
+
+**第二台设备（192.168.19.151）全功能实测记录**（相机机群已物理迁移到该设备，三路 USB 链路 169.254.10/20/30 全部在线）：
+- `run_dashboard.sh --jetson --logs` 拉起 kiosk：Firefox 以非 root `kiosk` 用户运行，无沙箱警告条，3D 页 WebGL 正常渲染，三路位姿全部跟踪（截图确认，升级重建容器后 kiosk 需要重新拉起——`docker exec` 的进程随容器消亡，这是预期行为）。
+- 全部 7 个页面（3d/images/recording/bags/scoring/optimization/settings）Playwright 无头加载零 console 错误（`/images` 因持续拉流不能用 `networkidle` 等待条件，属正常）。
+- `/images` 页三路 WebRTC `<video>` 元素全部激活（各 405px 宽正常出流）。
+- 真实录制 12 秒（16 个默认话题含 `vio_image_cov`）：合并完成，`check_bag.py` 全部话题丢失率 <0.5%（图像流足额 20/30Hz，IMU 400Hz 零丢失）——宿主机 sysctl 调优生效的直接证据。
+- 改名后目录内再次完整走 `--rollback v1.0.0` → 升级回 `v1.0.1`：均健康，数据目录不受影响。**升级/回滚机制确认可用**。
+- 后端 `/api/cameras` 实测帧率：insight3_a/b ≈ 19.9fps（原生 20）、insight9_a = 30fps——编码前的接收侧满额，为 WebRTC 15fps 问题的排查划定了范围（瓶颈在编码/网络/浏览器一侧，不在 ROS 接收）。
+- 注意事项：切到 MAXN_SUPER 满血模式后设备温度 ~75°C（风扇工作中，距 ~95°C 节流线尚有余量），桌面会弹 NVIDIA 标配的"表面高温勿触摸"提示，属正常现象；封闭环境长时间高负载运行时注意散热。
+- 已知隐患（未处理，记录备查）：两台设备同在一个 WiFi 局域网且同用 ROS_DOMAIN_ID=20，两个 dashboard 的 DDS participant 互相可见（`ros2 node list` 出现两个同名节点）。相机数据本身走点对点 USB 链路不会串，但 **bag 回放（`/bagplay/...`）会跨设备串流**——在一台上回放，另一台的影子订阅也会收到。后续要么给设备分配不同 DOMAIN_ID（需相机侧配合），要么给 FastDDS 配接口白名单。
+
+---
+
 ## 2026-07-12 · 第二台 jetson-nx 实机部署：把使用者路径走通、补上一路踩到的坑
 
 **提交**：`6b374ef`（deploy/jetson-nx） · `scripts/build_release.sh`（新增，之前一直没提交）、`scripts/host_setup.sh`（新增）、`scripts/setup_host.sh`、`scripts/systemd/insight-camera-reboot.service`、`deploy/docker-compose.yml`、`deploy/update.sh`（新增，之前一直没提交）、`deploy/README.md`（新增，之前一直没提交）、`docs/DEPLOYMENT.md`、`.gitignore`
