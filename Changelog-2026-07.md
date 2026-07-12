@@ -4,6 +4,30 @@
 
 ---
 
+## 2026-07-12 · 第二台 jetson-nx 实机部署：把使用者路径走通、补上一路踩到的坑
+
+**提交**：`6b374ef`（deploy/jetson-nx） · `scripts/build_release.sh`（新增，之前一直没提交）、`scripts/host_setup.sh`（新增）、`scripts/setup_host.sh`、`scripts/systemd/insight-camera-reboot.service`、`deploy/docker-compose.yml`、`deploy/update.sh`（新增，之前一直没提交）、`deploy/README.md`（新增，之前一直没提交）、`docs/DEPLOYMENT.md`、`.gitignore`
+
+**背景**：第一次真正端到端走一遍"使用者路径"（拿部署包 + 镜像 tar，机器上没有源码）部署一台全新 jetson-nx（`192.168.19.151`），之前这条路径只是照着文档走过纸面流程，没有真机验证过。
+
+**发现的问题**：
+1. `scripts/build_release.sh`、`deploy/update.sh`、`deploy/README.md` 这三个部署工作流核心文件**居然从来没有提交过**，一直是 untracked 状态。
+2. 部署包完全没打包 `scripts/host_setup.sh`（原来叫这部分逻辑内嵌在 `setup_host.sh` 里）、`reboot_cameras.sh`、systemd unit、`looper_cli/`——使用者路径完全没有办法应用宿主机层的两项调优（sysctl DDS 接收缓冲区、开机自动重启相机），这两项此前只有开发者路径的 `setup_host.sh` 能做。
+3. `deploy/docker-compose.yml` 写死 `cpus: '5.8'`，假设 Orin NX 满 6 核在线——这台新机器当时是 `nvpmodel` 15W 功耗档，只开了 4/6 核，容器直接创建失败（"range of CPUs is from 0.01 to 4.00"），不是跑得慢而是根本起不来。
+4. `docs/DEPLOYMENT.md` 里 docker compose v2 插件的包名写错了（写的是 `docker-compose-plugin`，这个包名在 Ubuntu jammy 源里不存在，实际包名是 `docker-compose-v2`），而且 `nvidia-container-toolkit` 装完之后还漏了一步 `nvidia-ctk runtime configure --runtime=docker`，不做这步 docker 不会真正注册上 nvidia runtime。
+
+**修复**：
+- 把三个从未提交的核心部署文件补进仓库。
+- 把 sysctl + systemd unit 这两步从 `setup_host.sh` 抽成独立的 `scripts/host_setup.sh`，两条路径共用；`build_release.sh` 现在把它连同 `reboot_cameras.sh`/systemd unit/`looper_cli/` 一起打进部署包。systemd unit 的 `WorkingDirectory`/`ExecStart` 改成安装时用 `sed` 动态改写成实际路径，不再硬编码 `/home/nvidia/insight-capture-dashboard`（开发者路径克隆目录名、部署包解压目录名本来就不一样）。
+- `host_setup.sh` 新增 CPU 满核检测，检测到功耗模式导致核数不足会提示怎么用 `nvpmodel -m 0` 切满血模式。
+- `docs/DEPLOYMENT.md` 前置条件命令改成 `docker-compose-v2`，补上 `nvidia-ctk runtime configure` 步骤和一条 `nvidia-smi` 透传验证命令。
+- 补充说明：`deploy/jetson-nx` 分支的机群配置（insight3_a/insight3_b/insight9_a + Jetson Orin NX）从现在起是标准化配置，不是单台设备的私有配置——新设备只需要重新做 `board_calibration.json` 标定，`cameras.json` 不用改。
+- `.gitignore` 补上 `release/`、`rosbags/`、`outputs/`、`runs/`、`data/`、对齐运行时状态文件——这几个目录之前完全没被 ignore，只是没人手滑 `git add -A`。
+
+**怎么验证的**：全程实机操作这台新设备——JetPack 6.2.1 确认、装 docker.io + nvidia-container-toolkit + `nvidia-ctk runtime configure`、`nvidia-smi` 透传通过、`nvpmodel -m 0` 切到满核（原来 15W 只有 4 核）、打包 `v1.0.0` 传过去、`update.sh` 首次安装成功、`/healthz` 正常、手动应用 sysctl + systemd unit 并验证生效。
+
+---
+
 ## 2026-07-12 · kiosk Firefox 改成非 root 用户，去掉"沙箱已禁用"警告条
 
 **提交**：`a8627be`（deploy/jetson-nx） · `Dockerfile`、`scripts/open_web_3d_right.sh`、`scripts/run_dashboard.sh`
