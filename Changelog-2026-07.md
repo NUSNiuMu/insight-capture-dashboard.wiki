@@ -4,6 +4,31 @@
 
 ---
 
+## 2026-07-12 · WebRTC 其实从未连通过："15fps 问题"根因是浏览器 mDNS ICE 候选无法解析
+
+**提交**：`d52c090` + `c680ddf`（deploy/jetson-nx，发布为 v1.0.3） · `scripts/webrtc_stream.py`、`scripts/firefox-kiosk-user.js`
+
+**问题**："用了 WebRTC 但帧率只有 15fps 而不是 20fps"，且不开 kiosk、用普通浏览器看时更低。
+
+**排查过程**（全程在第二台设备实测）：
+1. 后端 `/api/cameras` 显示 ROS 接收侧满额（19.9/19.9/30fps）→ 排除接收端。
+2. 给 GStreamer 管线加三点探针（appsrc 入/出、编码器出）+ ICE 状态日志：**ICE 永远卡在 `checking`，从未 `connected`**；没连上时 webrtcbin 不消费，appsrc 疯狂漏帧（push 20/s、enc-out 2/s）。前端 8 秒首帧超时把会话拆掉重试，**页面从头到尾都在 JPEG 轮询回退路径上**——14.7fps 正是 50ms 元数据轮询 + 每帧 HTTP GET 的路径极限。也就是说 15fps 从来不是"WebRTC 慢"，而是"WebRTC 根本没通"。（07-10 那条"kiosk 换 Firefox 后 WebRTC 实测可用"的验证结论**有误**——截图上轮询和 WebRTC 渲染效果无法区分，当时没有核对 fps 徽章/ICE 状态。）
+3. 把对端 ICE 候选打出来：**全部是 `<uuid>.local` mDNS 混淆地址**（Chrome/Firefox 的隐私默认行为），容器里没有 avahi/nss-mdns，libnice 一个都解析不了 → 所有候选对不可用。
+
+**修复**（两部分）：
+- `webrtc_stream.py`：后端自己解析 mDNS 候选再交给 webrtcbin——裸 socket 以组播组成员身份绑 5353（SO_REUSEADDR 与宿主 avahi/浏览器 responder 共存，host 网络模式下同一命名空间）发标准组播 A 查询,零新增依赖。QU 单播查询实测 Firefox 不回,必须走组播组接收。第一版在 aiohttp 事件循环里同步解析,一个慢观看端的 2 秒超时能把整个后端信令拖死（v1.0.2 实测翻车：kiosk 也被饿回轮询）,`c680ddf` 改为后台线程解析后迟到补交候选（ICE trickle 允许）,0.7s×3 次短重试代替单次 2s 长等待。
+- `firefox-kiosk-user.js`：kiosk Firefox 直接关掉候选混淆（`media.peerconnection.ice.obfuscate_host_addresses=false`）——它看的是自己本机的后端,该隐私措施无意义,关掉后即使组播被过滤 kiosk 也稳连。
+
+**验证**（v1.0.3 干净构建,升级到第二台设备后）：
+- kiosk 本机观看：14.7/14.6/14.6 → **20.0 / 20.0 / 30.0 fps**（原生满帧）,稳态 60 秒零会话重建。
+- 开发机 Firefox 经真实 WiFi 远程观看（默认 mDNS 混淆,走后端解析路径）：→ **19.9 / 19.4 / 29.9 fps**,mDNS 毫秒级解析。
+- 双观看端同时在线不互相拖累（v1.0.2 的事件循环阻塞问题专门用这个场景复测）。
+- 编码器全链路探针确认 NVENC 从来不是瓶颈（三路同编 20/20/30 无损）。
+
+**遗留小瑕疵**（记录不阻塞）：kiosk Firefox 被 kill/容器重建后重启,页面顶部会出现"Open previous tabs?"会话恢复提示条,不影响显示,点掉即可;后续可加 pref 压掉。
+
+---
+
 ## 2026-07-12 · 部署包改为解压到不带版本号的常驻目录 + 第二台设备全功能实测通过
 
 **提交**：`e75eee2`（deploy/jetson-nx） · `scripts/build_release.sh`、`docs/DEPLOYMENT.md`、`deploy/README.md`
