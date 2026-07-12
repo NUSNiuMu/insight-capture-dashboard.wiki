@@ -4,6 +4,32 @@
 
 ---
 
+## 2026-07-12 · 相机掉线看门狗：从"只管开机"扩到"运行中也管"
+
+**提交**：`ef251df`（deploy/jetson-nx） · `scripts/multi_camera_dashboard_web.py`
+
+**问题**：dashboard 起来之后，把某路相机的 USB 拔掉再插回去，画面不会自动恢复。原有的 `_stale_participant_watchdog_loop` 只处理"容器开机比相机链路先起来，participant 从没收到过任何数据"这一种情况，而且只要收到过一次数据就永久退休（`return`）——所以只要有任意一路相机在开机时正常连上，这个看门狗立刻退休，之后任何一路相机中途掉线都不会被发现。根因跟原来那条一样：Fast DDS 只在 participant 创建时枚举网卡，链路断了再回来不会自愈，唯一修复办法是重建 participant（即重启进程）。
+
+**修复**：看门狗改成永不退休，每 5 秒轮询一次（沿用原有间隔），新增第二条检查：逐个相机看 `camera_frame_times`（已有的每相机最近出图时间戳），如果之前出过图、现在连续 15 秒没有新帧，就判定该相机掉线，退出进程让 `docker-compose.yml` 的 `restart: unless-stopped` 重建 participant。15 秒是刻意比 UI 的"无信号"阈值（2 秒）宽松很多，避免瞬时抖动误触发。加了录制态保护：正在录制时不触发整体重启，避免为了恢复一路相机把其他正在录的相机一起打断。
+
+**验证**：重启容器后放着跑，约 1 分钟后自然实测到一次 insight3_b 真实掉帧（`image_encode_hw` 性能日志里 insight3_b 从统计中消失了一个 10 秒窗口），看门狗按预期打日志退出，容器自动重启后两路相机都恢复正常出图，之后没有再触发（`RestartCount` 保持 1，非重启循环）。15 秒阈值目前未做成可配置项，如果误触发频率不理想（比如设备负载高时的瞬时卡顿也被当成掉线）可以调大。
+
+---
+
+## 2026-07-12 · 使用者部署前置条件补上可直接抄的命令
+
+**提交**：`1f96edb`（deploy/jetson-nx） · `docs/DEPLOYMENT.md`
+
+**问题**：`docs/DEPLOYMENT.md` §3.2（使用者路径，拿到部署包但没有源码）之前只有一句"前提：JetPack 6.x、已装 docker 与 nvidia-container-runtime、当前用户在 docker 组里"，然后让对方自己去翻 JetPack/NVIDIA 官方文档——这几项其实都是一行命令能查/能装的事。
+
+**修复**：直接加了 4 条命令：`cat /etc/nv_tegra_release` 核对 JetPack 版本（R36.x = JetPack 6.x）、`command -v docker` 缺失就装 `docker.io`、`docker info | grep Runtimes` 核对 nvidia runtime 缺失就装 `nvidia-container-toolkit` 并重启 docker、`groups | grep docker` 缺失就 `usermod -aG docker`。命令直接取自 `scripts/setup_host.sh` 开发者路径已有的同一套检查逻辑，保证跟脚本行为不会各说各话。
+
+**顺带清理**：这份内容之前先临时放过一份独立 wiki 专题页（`Jetson主机环境准备`），后来决定还是应该跟 `docs/DEPLOYMENT.md` 主体保持在同一处——两份内容一旦分开容易慢慢对不上，删掉了那份 wiki 页，改成完全并入仓库文档。
+
+**怎么验证的**：文档改动，人工核对命令跟 `setup_host.sh` 里的检查逻辑一致；未在设备上做"真的缺 docker/runtime"的实机复现（这台设备本来就装好了）。
+
+---
+
 ## 2026-07-10 · kiosk 浏览器正式换成 Firefox，写进 Dockerfile
 
 **提交**：`b4dd4ba`（deploy/jetson-nx） · `Dockerfile`、`scripts/open_web_3d_right.sh`、`scripts/firefox-kiosk-user.js`（新增）
