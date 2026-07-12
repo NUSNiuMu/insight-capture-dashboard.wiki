@@ -4,6 +4,18 @@
 
 ---
 
+## 2026-07-12 · kiosk Firefox 改成非 root 用户，去掉"沙箱已禁用"警告条
+
+**提交**：`a8627be`（deploy/jetson-nx） · `Dockerfile`、`scripts/open_web_3d_right.sh`、`scripts/run_dashboard.sh`
+
+**问题**：设备屏幕的 kiosk Firefox 顶部一直有一行"security sandbox is disabled, unsupported and less secure"。这是 Firefox 内置的、无法通过任何 pref/policy 关闭的警告，专门针对"以 root 身份运行"这一情况（Mozilla 认为给 root 加内容沙箱没有意义——root 本来就能逃逸任何非特权沙箱——所以故意做成不可隐藏来劝退这种用法）。之前 kiosk 容器里 Firefox 以 root 跑，靠 `MOZ_DISABLE_CONTENT_SANDBOX=1` 绕开 Firefox 对 root 的拒绝，这行警告正是这个绕过动作的副作用。
+
+**修复**：Dockerfile 新增非特权用户 `kiosk`（uid 1000，跟宿主机桌面用户 `nvidia` 的 uid 保持一致——这套 docker 没有配置 userns-remap，容器里的 uid 1000 在内核层面就是宿主机的 uid 1000），把 Firefox profile 目录 chown 给它。`open_web_3d_right.sh` 改成 `su` 进这个用户再起 Firefox，去掉 `MOZ_DISABLE_CONTENT_SANDBOX`。`run_dashboard.sh` 在原有给 root 的 `xhost +SI:localuser:root` 旁边，加一条给这个 uid 的同等 X11 授权。
+
+**验证**：镜像重新 build、容器重建，确认 kiosk 里的 Firefox 进程确实以 `kiosk` 用户在跑（不是 root），在宿主机真实的 `:0` 显示器上截图确认——警告条消失，Babylon.js 3D 场景正常渲染，kiosk 日志里没有新增报错（`CanCreateUserNamespace() clone() failure: EPERM` 这条本来就有，是容器 seccomp 挡了嵌套 user namespace，跟这条警告是两回事，不影响功能）。
+
+---
+
 ## 2026-07-12 · 相机掉线看门狗：从"只管开机"扩到"运行中也管"
 
 **提交**：`ef251df`（deploy/jetson-nx） · `scripts/multi_camera_dashboard_web.py`
