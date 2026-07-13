@@ -4,6 +4,52 @@
 
 ---
 
+## 2026-07-13 · v1.0.4：新设备录制掉帧根因（相机漏重启 + NTP 跳表）修复；Scoring 单按钮；设置页锁定模型
+
+**提交**：`f8630d2` + `1e93986`（deploy/jetson-nx，发布为 v1.0.4） · `scripts/reboot_cameras.sh`、`scripts/systemd/insight-camera-reboot.service`、`web_dashboard/`
+
+### 1. 新设备（192.168.19.151）录制掉帧根因排查与修复
+
+**现象**：新设备跑 v1.0.3，今早三段录制里 insight3_b 掉帧 48-56%，且是所有话题（图像/IMU/camera_info）同步出现 9-12 秒整段空洞，最后一段里 IMU/VIO 干脆 0 条。
+
+**排查**：不是 UDP 缓冲问题（sysctl 已配好 64MB）、不是磁盘（NVMe）、不是链路（0 错包、ping 0% 丢失）。关键证据：insight3_b 网卡上仍有 ~10.7 MB/s 数据进来、HTTP API 正常，但容器内 `ros2 topic hz` 收到 0 条——相机在往**陈旧的 DDS locator** 单播，新订阅永远匹配不上（开机相机重启服务本该修掉的问题）。
+
+**根因**（`journalctl -u insight-camera-reboot.service -b` 两条线索）：
+1. **发现循环见到 ≥1 台相机就退出**，不校验应有数量。开机时 USB 链路逐个枚举，insight3_b 的链路起得晚，从头到尾没被重启，带着陈旧 DDS participant 一路烂到彻底断流。
+2. **超时全部用 `date +%s` 墙钟**。Jetson 无 RTC 电池，开机时钟停在上次关机时间，NTP 同步后瞬间前跳约 20 小时（日志里 13:21 直接跳到次日 09:42），把所有发现/等待窗口瞬间打穿，服务误报 FAILURE。
+
+**修复**：发现循环改为等齐 `config/cameras.json` 里的相机数（等不齐则大声告警后继续处理已见到的）；全部 deadline 改用 bash `SECONDS`（脚本启动起单调计时，不受跳表影响）；unit 发现窗口 120s→180s（现在要等最慢的链路而非第一条）。**注意：`reboot_cameras.sh` 属宿主机脚本，不随镜像升级走**，已手动同步到 151 的部署目录并 `daemon-reload`；其他已部署设备下次首装/重装才会带上，或手动同步。
+
+**验证**：
+- 应急处置当场生效：`curl -X POST http://169.254.20.1/api/reboot` 重启 insight3_b 后录 35 秒测试包，check_bag 全部 16 话题 OK（此前 FAIL 5 个话题），最大丢帧 0.18%（此前 48-56%）。
+- 新脚本在 151 真机实测：发现阶段秒级找齐 3/3 台（`expecting 3 per config/cameras.json`），无相机的开发机上正确走 ERROR 退出路径。
+- 相机 IP 速查：169.254.**10**.1=insight3_a、**20**.1=insight3_b、**30**.1=insight9_a（`curl http://<ip>/api/camera-config` 可确认身份）。
+
+### 1.5 残余问题：insight9_a 彩色图间歇性 ~1% 零散丢帧的归因（未修，已定位到层）
+
+修完 insight3_b 后，151 上多次 35s 录制显示 insight9_a 压缩图偶发 0~2.4% 的**零散单帧**丢失（67-100ms 间隙，与 3_b 的整段空洞完全不同模式）。用"三观察者对比法"定位丢在哪一层：录制的同时跑两个独立的裸订阅者（只记时间戳），三方比对缺帧集合，并采集内核计数器。
+
+**实测结论（35s 窗口，union 1049 帧）**：
+- **相机没发的帧只有 2 帧（0.19%）**——三个观察者谁都没见过的帧几乎不存在，排除"相机采集/发布就少了"。
+- **recorder 漏的 21 帧，两个裸订阅者全都收到了**——帧确实到了这台主机，丢的是 recorder 自己那份拷贝（DDS unicast 下每个订阅者一份独立拷贝）。
+- **内核路径干净**：网卡 0 错包、UDP `RcvbufErrors=0`、IP 分片重组失败仅 3 个——到达主机的数据几乎全部完好进入 socket。
+- **不对称性**：忙着写盘的 recorder 丢 21 帧,空转的裸订阅者只丢 5/2 帧——如果是相机发送端随机丢拷贝,三者应该丢得差不多。指向**接收进程用户态**（CycloneDDS 大消息分片重组在接收线程被写盘耽搁时超出 defrag 限额丢样本）为主,相机端多拷贝扇出发送压力为辅（测试中多挂 2 个订阅者,丢帧率从 ~1% 升到 2.37%;恢复 2 个订阅者后最后一包 0.0%）。
+- 后续若要压这个残余丢帧,方向是 `CYCLONEDDS_URI` 调大 `Internal/DefragUnreliableMaxSamples`（recorder 容器内）,而不是继续调内核缓冲（内核侧已证明无丢）。
+
+### 2. Scoring 页合并为单按钮
+
+"Run Scoring" 和 "Verify Integrity" 两个按钮合并为一个 **Scoring** 按钮：点击后先跑完整性校验（几秒，报告保留显示），无论结果如何接着启动打分任务。**验证**：容器内 Playwright 无头点击实测——API 调用顺序 `integrity/run` → `scoring/run`，完整性表格先渲染，打分到达终态后按钮恢复可用，无 console error。
+
+### 3. 设置页暂时锁定 Avatar 模型更换
+
+下拉框禁用并显示 "(locked)" 提示，后端 API 保持可用；恢复入口：`app.js` 里 `AVATAR_MODEL_SWITCHING_LOCKED` 改为 `false` 后重新构建 dist。**验证**：Playwright 确认 3 个相机卡片的模型下拉框全部 disabled。
+
+### 4. v1.0.4 发布并升级 151
+
+`build_release.sh v1.0.4` 打包（镜像 1.4G），scp 到 151 后 `./update.sh insight-dashboard-v1.0.4.tar.gz` 升级，v1.0.3 保留可回滚。**升级后在 151 实测**：healthz 通过；容器内 Playwright 跑同一套 UI 检查全部 PASS；dashboard 三路相机接收 20/20/30 fps 满额；末次 35s 录制 check_bag **RESULT: OK**（全部话题 ≤0.43%,insight9_a 0.0%）。宿主机侧 `reboot_cameras.sh` + systemd unit（不随镜像走）已手动同步并 `daemon-reload`,新发现逻辑真机验证：秒级找齐 3/3 台相机。
+
+---
+
 ## 2026-07-12 · bag 回放只有 4-8fps：发送端 UDP 缓冲区没调 + 看门狗误触发，两项一并修复
 
 **提交**：`b0106d5`（deploy/jetson-nx） · `scripts/host_setup.sh`、`scripts/multi_camera_dashboard_web.py`
