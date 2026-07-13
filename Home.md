@@ -13,6 +13,7 @@
 （随功能演进逐步补充）
 
 - [产品需求文档（PRD）](产品需求文档-PRD) — 全模块功能与需求总览
+- [使用手册](使用手册) — 日常使用/采集流程/故障排查，镜像自仓库 `docs/USAGE.md`
 - [校准原理与参数](校准原理与参数)
 - [CLAUDE.md 工作须知](CLAUDE-md工作须知) — 其他设备用 Claude Code 开发时下载到项目根目录
 - 部署与发布手册 — 见仓库 [docs/DEPLOYMENT.md](https://github.com/NUSNiuMu/insight-capture-dashboard/blob/deploy/jetson-nx/docs/DEPLOYMENT.md)（开发者打包 / 使用者升级 / 全新设备部署，含使用者路径的 JetPack/docker/nvidia-container-runtime 前置条件核对命令；随代码走，不放 wiki 避免脱节）
