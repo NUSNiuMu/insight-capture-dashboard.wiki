@@ -4,6 +4,42 @@
 
 ---
 
+## 2026-07-13 · insight9_a 零散丢帧根因修正与彻底修复：不是 CycloneDDS，是 best_effort 单包丢弃整帧；发布 v1.0.5 并部署 249
+
+**提交**：`1c983e8`（main，发布为 v1.0.5） · `scripts/multi_camera_dashboard_web.py`、`config/devices/jetson-nx/cameras.json`
+
+> 备注：这次修复恰逢仓库从"每设备一个分支"迁移到"单 main 分支 + config/devices/ profile"（`c89e2a6`）。修复最初在本机旧 `deploy/jetson-nx` 工作目录上验证（本地提交 `aeb9ec1`），随后在 main 的临时 worktree 里按新结构重新提交为 `1c983e8` 推送；v1.0.5 镜像从 main（jetson-nx profile 选中态）打包。
+
+**先纠正一个错误**：上一条 changelog（同日更早）把这个问题的后续方向写成"调大 CycloneDDS 的 `Internal/DefragUnreliableMaxSamples`"——**这个项目实际跑的是 Fast DDS**（`rmw_fastrtps_cpp`，`ros2 doctor` 与已装包核实，容器里根本没装 CycloneDDS），那条建议无法生效，特此更正。
+
+**重新排查**：本机（开发机）当时恰好三路相机都接着，直接复现，不用等 151。沿用同一套"三观察者对比法"（录制 + 两个独立裸订阅者，比对缺帧集合）：
+
+1. **先测的假设**（怀疑 depth=5 的订阅在 `MultiThreadedExecutor` 下被其他高频话题挤到执行延迟、导致 KEEP_LAST 历史被覆盖）：把这个订阅的 depth 从 5 调到 20，两轮实测前后"录制单独漏、两个裸订阅者都收到"的帧数几乎不变（7、7、5，量级没有下降）——**这个方向被数据推翻**，不是真正原因（保留了这个改动作为免费的防御性余量，但没指望它解决问题）。
+2. **InProcessBagWriter 的有界队列**（maxsize=128，满了会打日志）在所有测试轮次里从没打印过一次 "queue full" 警告——排除应用层队列溢出。
+3. **翻出 `config/cameras.json` 里 `image_qos_reliability: "best_effort"`**——这才是真正原因：BEST_EFFORT 下任何一个 UDP 分片丢了，Fast DDS 不会重传，整帧图像就永久丢失，且内核这层完全干净（不是缓冲区溢出，就是真实的、少量的、单包级别的丢包，符合"零散"、"内核 0 错包"的全部症状）。把它改成 `"reliable"`，连续两轮 35 秒录制**丢帧从 3.51%/3.84%/0.94% 直接归零（0/1267、0/1283）**，同一时间裸订阅者（仍是 best_effort）继续各自独立丢帧，形成清晰对照。
+
+**风险排查**：`inprocess_bag_writer.py` 文档过"同一话题挂两个 RELIABLE 订阅者会触发发布端背压卡死"——本项目录制走 in-process 订阅复用（display 订阅一份，不额外开 `ros2 bag record` 的第二个订阅），且对齐逻辑已有"话题相同就复用回调、不重复建订阅"的保护，所以切换成 RELIABLE 不会撞到这个已知坑，实测也确认 insight3_a/b 的原始图像流同样 0.0% 丢帧、CPU 占用无变化。
+
+**验证数据**（本机开发环境，三路相机实测，35-42 秒窗口 ×2 轮）：
+
+| 状态 | insight9_a 压缩图丢帧 | 录制独漏（两裸订阅者都收到） |
+|---|---|---|
+| best_effort（基线） | 3.51% / 3.84% | 7 / 7 |
+| best_effort + depth 5→20 | 3.84% / 0.94% | 7 / 5 |
+| **reliable**（最终修复） | **0.0% / 0.0%** | **0 / 0** |
+
+**注意**：这次改的是 `config/devices/jetson-nx/cameras.json`（jetson-nx profile），只影响 jetson-nx 机群；如果 `lite`/`lite-779` profile 的设备也观察到类似的零散丢帧，需要单独评估是否在各自 profile 里做同样修复（相机/网络条件可能不同）。
+
+### 附：v1.0.5 部署到全新设备 192.168.19.249
+
+第二台全新 Orin NX 首装，走部署与发布手册的使用者路径，全程远程完成：
+
+- **前置**：设备出厂无 docker——装 `docker.io` + `docker-compose-v2` + `nvidia-container-toolkit`，`nvidia-ctk runtime configure` 注册 runtime；发现出厂在 **15W 低功耗档（nproc=4）**，`nvpmodel -m 0` 切 MAXN（注意：该命令要求交互确认 YES 且**立即触发重启**，SSH 掉线属预期）；重启后 nproc=6，`docker run --runtime=nvidia --gpus all ubuntu nvidia-smi` 验证 GPU 直通成功。
+- **安装**：scp 部署包 + v1.0.5 镜像（无线网约 3.8MB/s，1.4G 约 6 分钟），`./update.sh` 首装（自动播种 config/），再跑 `./scripts/host_setup.sh`（UDP 缓冲 sysctl + 开机相机重启 unit，全部成功）。
+- **验证**：healthz OK，7 个页面 Playwright 无头加载 6 个全净；`/3d` 页在这台设备的无头环境报 "WebGL not supported"（同一测试在开发机上干净，怀疑是该机 headless 软件渲染环境差异，未证实影响真实浏览器——待接显示器或用 kiosk Firefox 实机复核）。**设备尚未接相机**，录制/图像链路的功能验证等相机到位后补做。
+
+---
+
 ## 2026-07-13 · v1.0.4：新设备录制掉帧根因（相机漏重启 + NTP 跳表）修复；Scoring 单按钮；设置页锁定模型
 
 **提交**：`f8630d2` + `1e93986`（deploy/jetson-nx，发布为 v1.0.4） · `scripts/reboot_cameras.sh`、`scripts/systemd/insight-camera-reboot.service`、`web_dashboard/`
@@ -26,6 +62,8 @@
 - 相机 IP 速查：169.254.**10**.1=insight3_a、**20**.1=insight3_b、**30**.1=insight9_a（`curl http://<ip>/api/camera-config` 可确认身份）。
 
 ### 1.5 残余问题：insight9_a 彩色图间歇性 ~1% 零散丢帧的归因（未修，已定位到层）
+
+> **2026-07-13 更正**：本节"接收进程用户态 CycloneDDS 分片重组"的归因和"调大 `CYCLONEDDS_URI`"的建议都是错的——这个项目实际跑 Fast DDS，容器里没装 CycloneDDS。真实根因和已验证的修复见本页顶部同日新条目。以下原文保留供排查过程参考，结论以顶部新条目为准。
 
 修完 insight3_b 后，151 上多次 35s 录制显示 insight9_a 压缩图偶发 0~2.4% 的**零散单帧**丢失（67-100ms 间隙，与 3_b 的整段空洞完全不同模式）。用"三观察者对比法"定位丢在哪一层：录制的同时跑两个独立的裸订阅者（只记时间戳），三方比对缺帧集合，并采集内核计数器。
 
