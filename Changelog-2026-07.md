@@ -4,6 +4,34 @@
 
 ---
 
+## 2026-07-13 · v1.0.6：完整性检查秒级返回（metadata 计数模式）+ run_dashboard 等全部相机上线；发布并升级 151
+
+**提交**：`28d9370` `224e917` `d083a4b` `b107956`（main，发布为 v1.0.6） · `scripts/check_bag.py`、`scripts/run_dashboard.sh`、`scripts/multi_camera_dashboard_web.py`、`web_dashboard/src+dist/app.js`、`docs/USAGE.md`、`.dockerignore`
+
+### 1. check_bag / Scoring 页完整性检查：默认秒出（`28d9370`）
+
+**做了什么**：默认模式不再逐条扫 sqlite 全表，直接读 `metadata.yaml` 的每话题消息计数和录制时长，算平均帧率和估算丢帧率（预期 = 时长 × 标称频率，减去起始 warmup 宽限）。原来的逐消息时间戳分析保留为 `--deep`（能区分"相机没发出"和"到达但突发"，输出每次断流的时刻），没有可读 metadata.yaml 的 bag（如断电孤儿恢复前）自动回落深扫。深扫本身也提速了：SQL 用 `substr(data,1,12)` 只取 12 字节时间戳而不搬整个图像 blob（3GB bag 冷读 11.6s → 8.2s）。报告新增 `method` 字段（`metadata_counts` / `deep_scan`）。
+
+**为什么**：旧实现每录制 1GB 约需 10 秒，随录制时长线性增长——客户录完长片段后点"Verify Integrity"要等很久，而完整性徽章只需要每话题计数级别的丢帧率，用不着逐消息扫描。
+
+**怎么验证的**：开发机 60 秒三相机 bag：CLI 快速模式 **0.12s** vs `--deep` **4.3s**，两种模式结论一致（全部话题 OK）；后端 `/api/integrity/run` 实测 **87ms** 返回 `method=metadata_counts`、15 话题全通过。升级后在 151 上对真实 bag（`insight_record_20260713_212525`）容器内实测 **0.105s** 全部 OK。
+
+### 2. run_dashboard 启动等待：等全部相机 + 输出缺谁（`224e917` `b107956`）
+
+**做了什么**：启动时的"等相机出数据"从"任意一路有数据就放行"改为**等 config/cameras.json 里全部相机 live**；超时且相机链路存在时自动重启后端重建 DDS 参与者（最多 `INSIGHT_ALL_LIVE_MAX_RESTARTS`=3 次）再等。等待期间**每 5 秒打印仍然 stale 的相机名**，最终放弃的警告里给出排查提示（相机 HTTP 活着但接口零流量 → 重启相机）。
+
+**为什么**：insight3_b 静默事件的教训——Fast DDS 只在参与者创建时枚举网卡，某路相机 USB 链路晚于容器起来时那路永远收不到，旧逻辑只等到"任一相机"就放行，部分掉线被静默容忍。另外当天实际使用中用户对着 "Waiting for all cameras..." 干等 30 秒不知道缺哪路、只能盲目 Ctrl-C——现在每 5 秒报 stale 名单。
+
+**怎么验证的**：`bash -n` 语法检查；本机实战一次：启动卡在等待时按新逻辑排查，发现 insight9_a HTTP 正常但接口 0 KB/s（相机侧推流僵死，与 insight3_b 事件同模式），`curl -X POST http://169.254.30.1/api/reboot` 后 30 秒恢复 9.2MB/s、三路全 live——正是脚本新提示指向的处置路径。
+
+### 3. 镜像内容修正（`d083a4b`）
+
+`.dockerignore` 补排除 `CLAUDE.md`（未跟踪的开发须知，此前会被 `COPY .` 烤进客户镜像）和 `config/alignment/live_alignment_state.json`（本机运行时对齐解，部署机挂载自己的 config/ 卷）。
+
+### 4. 发布与部署
+
+`build_release.sh v1.0.6`（jetson-nx profile 校验通过）→ scp 镜像 tar（1.43GB，约 6.5 分钟）到 151 → `update.sh` 升级：22:06:42 起容器、22:06:48 healthz 通过，v1.0.5 保留可回滚。host 侧 `run_dashboard.sh` 手动同步（**host 脚本不随镜像升级走**，md5 与 main 最新版比对一致）。本次无 config 变更，无需像 v1.0.5 那样手改部署机 config。
+
 ## 2026-07-13 · insight9_a 零散丢帧根因修正与彻底修复：不是 CycloneDDS，是 best_effort 单包丢弃整帧；发布 v1.0.5 并部署 249
 
 **提交**：`1c983e8`（main，发布为 v1.0.5） · `scripts/multi_camera_dashboard_web.py`、`config/devices/jetson-nx/cameras.json`
