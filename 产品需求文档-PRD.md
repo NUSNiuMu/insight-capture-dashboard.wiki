@@ -1,7 +1,7 @@
 # Insight Capture Dashboard — 产品需求文档（PRD）
 
-> 版本：2026-07-13 · 依据当前主线版本（`deploy/jetson-nx` 分支）实际代码状态编写
-> 相关页：[Changelog 2026-07](Changelog-2026-07) · [使用手册](使用手册) · 仓库 [docs/DEPLOYMENT.md](https://github.com/NUSNiuMu/insight-capture-dashboard/blob/deploy/jetson-nx/docs/DEPLOYMENT.md)
+> 版本：2026-07-13 · 依据当前主线版本（`main` 分支，原 `deploy/jetson-nx`）实际代码状态编写
+> 相关页：[Changelog 2026-07](Changelog-2026-07) · [使用手册](使用手册) · [部署与发布手册](部署与发布手册)
 
 ## 1. 产品概述
 
@@ -21,7 +21,7 @@
 
 ### 1.3 运行环境
 
-- Jetson（Orin NX / Orin Nano 等）+ JetPack，两种部署形态并存（详见 [DEPLOYMENT.md](https://github.com/NUSNiuMu/insight-capture-dashboard/blob/deploy/jetson-nx/docs/DEPLOYMENT.md)）：
+- Jetson（Orin NX / Orin Nano 等）+ JetPack，两种部署形态并存（详见[部署与发布手册](部署与发布手册)）：
   - **开发机**：根目录 `docker-compose.yml` 现场 `build:` + bind-mount 整仓库，Python 改动重启容器即生效；
   - **客户机**：`deploy/docker-compose.yml` 跑发布镜像（`image: insight-dashboard:$INSIGHT_VERSION`），只挂数据目录（`rosbags/`、`config/`、`outputs/`、`runs/`），换镜像不动客户数据，`deploy/update.sh` 一键升级/回滚；
 - ROS 2 Humble，`ROS_DOMAIN_ID=20`；相机经 USB 网口（`169.254.x.x` 每台独占一段）接入；开机时相机比主机先启动完成，会处于错误网络状态，`insight-camera-reboot.service` 在主机链路就绪后自动重启一次全部相机（见 3.11）。
@@ -30,7 +30,7 @@
 
 - 主机：Jetson **Orin NX**；
 - 相机机群固定三台：**insight3_a / insight3_b**（红外，`infra1` 流）+ **insight9_a**（彩色），每台经独立 USB 网口（`169.254.x.x`）接入，配置见 `config/cameras.json`；
-- 新增同型号设备走 [DEPLOYMENT.md](https://github.com/NUSNiuMu/insight-capture-dashboard/blob/deploy/jetson-nx/docs/DEPLOYMENT.md) 使用者路径导入镜像即可，`config/cameras.json` 通常不需要为新设备改动，只有 `config/board_calibration.json`（跟具体标定板/摆放相关）视新设备情况可能需要重新标定。
+- 新增同型号设备走[部署与发布手册](部署与发布手册)使用者路径导入镜像即可，`config/cameras.json` 通常不需要为新设备改动，只有 `config/board_calibration.json`（跟具体标定板/摆放相关）视新设备情况可能需要重新标定。
 
 ## 2. 系统架构
 
@@ -124,7 +124,7 @@
 
 - `run_dashboard.sh`：`docker compose up -d` + 健康检查 + 相机数据等待（DDS stale participant 自动重启一次，watchdog 现在会先检查相机 USB 链路物理是否存在，避免"无相机的机器放 bag 回放"场景下误判掉线重启整个后端）；`--jetson` 额外拉起容器内 Firefox kiosk 全屏 3D 页；
 - 远程访问：SSH 隧道 `ssh -L 8765:localhost:8765`，不暴露端口；
-- 客户机升级：`deploy/update.sh <镜像tar>`，一键 load + 切版本 + 健康检查，旧镜像保留供 `--rollback`；全新设备首装、打包发布流程见 [DEPLOYMENT.md](https://github.com/NUSNiuMu/insight-capture-dashboard/blob/deploy/jetson-nx/docs/DEPLOYMENT.md)。
+- 客户机升级：`deploy/update.sh <镜像tar>`，一键 load + 切版本 + 健康检查，旧镜像保留供 `--rollback`；全新设备首装、打包发布流程见[部署与发布手册](部署与发布手册)。
 
 ### 3.11 辅助工具
 

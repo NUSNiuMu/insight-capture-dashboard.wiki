@@ -47,7 +47,7 @@ bags/  rosbags/  runs/  data/  outputs/   # 录制数据与派生产物（未跟
 assets/models/                # 3D 模型（glb/stl）
 looper_cli/                   # 相机设备 OTA/管理 CLI（独立小工具，一次只对一台相机操作）
 ```
-`[jetson-nx]` 标记的文件只在 `deploy/jetson-nx` 分支存在，其他分支没有属正常。
+`[jetson-nx]` 标记的文件只在 `main`（原 `deploy/jetson-nx`，已合并为主分支）存在，`deploy/lite`/`deploy/lite-779` 没有属正常。
 
 ## 部署形态（重要，动手前先看）
 
@@ -60,11 +60,13 @@ looper_cli/                   # 相机设备 OTA/管理 CLI（独立小工具，
 
 ## 分支模型
 
-- `deploy/jetson-nx`：insight3_a / insight3_b 红外相机机群（`infra1` 流）+ insight9_a，源自 `deploy/lite`。专属能力：COLMAP（CUDA sm_87）编译进镜像、`/optimization` 开箱即用、WebRTC 硬件 H.264 显示、断电录制恢复——这些不在 `deploy/lite`/`deploy/lite-779` 里，通用 bug 修复才需要跨分支同步。
+> 2026-07-13 起：`main` 就是原 `deploy/jetson-nx`（该分支名已删除，历史久未维护的旧 `main` 已存档到 `archive/main-pre-jetson-nx-20260713`）。`main` 现在是三个并行部署分支之一，不再是"落后的默认分支"。
+
+- `main`（原 `deploy/jetson-nx`）：insight3_a / insight3_b 红外相机机群（`infra1` 流）+ insight9_a，源自 `deploy/lite`。专属能力：COLMAP（CUDA sm_87）编译进镜像、`/optimization` 开箱即用、WebRTC 硬件 H.264 显示、断电录制恢复——这些不在 `deploy/lite`/`deploy/lite-779` 里，通用 bug 修复才需要跨分支同步。
 - `deploy/lite`：另一台红外机群部署机的分支（同款相机配置，无上述 jetson-nx 专属功能）。
 - `deploy/lite-779`：779 设备在用的分支，insight7_a / insight7_b / insight9_a 彩色相机机群，走 `color_compressed` 流。
 - 三分支**日常应只有 `config/cameras.json` 和 `config/board_calibration.json`（机群配置）不同**；通用修复要 cherry-pick 到全部相关分支（先提交到当前分支，再用临时 worktree cherry-pick，原因见上）。
-- `main` 是 PR 目标分支。
+- `main` 是 PR 目标分支，同时也是 jetson-nx 设备的部署分支——两者现在是同一个分支。
 - **当前设备在用哪个分支不要假设，先 `git branch --show-current` 确认**——本页曾经默认写死"本机=779"，结果在 jetson-nx 设备上直接读错，后来才发现对不上。
 - push 权限因设备而异：有的设备没配 GitHub 凭据只能用户手动推，有的设备（含仓库级 `core.sshCommand` 指向自定义 key）可以直接推——遇到 push 失败先查 `git config core.sshCommand` 和 `user.name`/`user.email` 有没有在当前仓库（含 wiki clone，是独立的 git 配置）设置。
 
