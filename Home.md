@@ -18,13 +18,18 @@
 - [CLAUDE.md 工作须知](CLAUDE-md工作须知) — 其他设备用 Claude Code 开发时下载到项目根目录
 - [部署与发布手册](部署与发布手册) — 开发者打包 / 使用者升级 / 全新设备部署，含使用者路径的 JetPack/docker/nvidia-container-runtime 前置条件核对命令，镜像自仓库 `docs/DEPLOYMENT.md`
 
-## 分支与部署对照
+## 设备与部署对照
 
-| 分支 | 部署机器 | 相机机群 | 图像流 | 专属能力 |
+> 2026-07-13 起：不再是"一个设备一个 git 分支"——`main` 是唯一代码分支，三台设备的
+> 差异收敛到 `config/devices/<name>/` 下的 config profile，用 `scripts/select_device.sh
+> <name>` 切换。`deploy/lite`、`deploy/lite-779` 已经不是分支名，只是 profile 名（历史
+> 上曾经是分支，实际审计发现两边代码早已被 main 反向吸收，没有丢东西）。
+
+| 设备 profile | 部署机器 | 相机机群 | 图像流 | 是否打正式发布镜像 |
 |---|---|---|---|---|
-| `main`（原 `deploy/jetson-nx`） | Orin NX | insight3_a / insight3_b（红外）+ insight9_a | `infra1` | COLMAP 镜像内编译、WebRTC 硬件显示、断电录制恢复 |
-| `deploy/lite-779` | 779（Jetson） | insight7_a / insight7_b / insight9_a（彩色） | `color_compressed` | — |
-| `deploy/lite` | 另一台部署机 | insight3_a / insight3_b（红外） | `infra1` | — |
+| `jetson-nx` | Orin NX | insight3_a / insight3_b（红外）+ insight9_a | `infra1` | 是——COLMAP 镜像内编译、WebRTC 硬件显示、断电录制恢复 |
+| `lite-779` | 779（Jetson，开发机） | insight7_a / insight7_b / insight9_a（彩色） | `color_compressed` | 否，仅开发机本地 config |
+| `lite` | 另一台开发机 | insight3_a / insight3_b（红外） | `infra1` | 否，仅开发机本地 config |
 
-三分支日常应只有 `config/cameras.json` 与 `config/board_calibration.json` 不同；
-通用代码修复需同步到相关分支，`main` 的专属能力不必反向合并到 `deploy/lite*`。
+三个 profile 只应该在 `config/devices/<name>/{cameras.json,board_calibration.json,
+post_processing.json}` 不同；代码只有一份（`main`），不再需要跨分支 cherry-pick。

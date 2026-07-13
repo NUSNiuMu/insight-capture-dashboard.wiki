@@ -47,7 +47,7 @@ bags/  rosbags/  runs/  data/  outputs/   # 录制数据与派生产物（未跟
 assets/models/                # 3D 模型（glb/stl）
 looper_cli/                   # 相机设备 OTA/管理 CLI（独立小工具，一次只对一台相机操作）
 ```
-`[jetson-nx]` 标记的文件只在 `main`（原 `deploy/jetson-nx`，已合并为主分支）存在，`deploy/lite`/`deploy/lite-779` 没有属正常。
+`[jetson-nx]` 标记的文件是所有设备共用代码里跟 `jetson-nx` config profile 相关的部分（COLMAP、WebRTC 硬件显示等），跑在 `lite`/`lite-779` profile 下时这些功能不可用属正常——代码本身三台设备都一样，只有 `config/` 不同，见"设备与 config profile"一节。
 
 ## 部署形态（重要，动手前先看）
 
@@ -55,19 +55,32 @@ looper_cli/                   # 相机设备 OTA/管理 CLI（独立小工具，
 
 - 根目录 `docker-compose.yml`：**开发机用**，`build:` 现场编译 + bind-mount 整个仓库进 `insight-dashboard` 容器（容器内路径 `/workspaces/insight_capture`）。改宿主机文件 = 改容器内文件，Python 代码改动重启容器即生效（`docker restart insight-dashboard`），**不需要重新 build 镜像**。只有改了 `Dockerfile`（新增 apt/pip 依赖）才需要 `docker compose build`——症状：容器崩溃重启循环 + 日志报 "rclpy is not available"，多半是代码 import 了新包而旧镜像没装，那个 try/except 会把一切 import 失败误报成 rclpy 缺失（见 multi_camera_dashboard_web.py 顶部）。**`docker exec ... apt-get install` 临时装的包只活在当前容器实例里，容器被删/重建就没了**——验证完必须把依赖写进 Dockerfile 并 `docker compose build` 落地，否则下次重建容器功能会静默消失。
 - `deploy/docker-compose.yml`：**客户机用**，跑镜像里烤好的代码（`image: insight-dashboard:${INSIGHT_VERSION}`，无 `build:`、无源码 mount，只挂 `rosbags/`、`config/`、`outputs/`、`runs/` 等数据目录），换镜像不动客户数据。
-- 因此**不要在开发机工作目录里随意 `git checkout` 切分支**——正在运行的后端读的就是这个目录，切分支会当场换掉配置和代码。需要操作其他分支时用 `git worktree add` 建临时工作区。
+- 三台设备现在都在 `main` 上，不再需要"切分支"——但**仍然不要在开发机工作目录里随手 `select_device.sh` 切到别的设备再忘记切回来**，正在运行的后端读的就是这个目录，切 profile 会当场换掉 `config/cameras.json` 等文件；改完别的设备的东西记得 `scripts/select_device.sh <本机名>` 切回来。
 - 客户镜像怎么打包发布、全新设备怎么首装：`scripts/build_release.sh`（开发者打包）/ `deploy/update.sh`（客户升级）/ `scripts/setup_host.sh`（全新设备宿主机准备）是三个关键入口脚本，详见部署专题文档。
 
-## 分支模型
+## 设备与 config profile
 
-> 2026-07-13 起：`main` 就是原 `deploy/jetson-nx`（该分支名已删除，历史久未维护的旧 `main` 已存档到 `archive/main-pre-jetson-nx-20260713`）。`main` 现在是三个并行部署分支之一，不再是"落后的默认分支"。
+> 2026-07-13 起：不再是"一个设备一个 git 分支"。`main` 是唯一代码分支（原 `deploy/jetson-nx`
+> 已合并进来，旧 `main` 存档在 `archive/main-pre-jetson-nx-20260713`）；三台设备的差异收敛到
+> `config/devices/<name>/{cameras.json,board_calibration.json,post_processing.json}`，用
+> `scripts/select_device.sh <name>` 选择。原因：审计发现"三分支只差 config"这个约定长期没被
+> 遵守——`deploy/lite` 落后 34 个提交、缺整个部署工具链，`deploy/lite-779` 有 26 个独有提交
+> （虽然逐条核实后都已被 main 独立吸收，没有丢东西，但完全是运气好）。单分支 + config
+> profile 从根源上消除这种"分支久了配置代码两边跑偏"的风险。
 
-- `main`（原 `deploy/jetson-nx`）：insight3_a / insight3_b 红外相机机群（`infra1` 流）+ insight9_a，源自 `deploy/lite`。专属能力：COLMAP（CUDA sm_87）编译进镜像、`/optimization` 开箱即用、WebRTC 硬件 H.264 显示、断电录制恢复——这些不在 `deploy/lite`/`deploy/lite-779` 里，通用 bug 修复才需要跨分支同步。
-- `deploy/lite`：另一台红外机群部署机的分支（同款相机配置，无上述 jetson-nx 专属功能）。
-- `deploy/lite-779`：779 设备在用的分支，insight7_a / insight7_b / insight9_a 彩色相机机群，走 `color_compressed` 流。
-- 三分支**日常应只有 `config/cameras.json` 和 `config/board_calibration.json`（机群配置）不同**；通用修复要 cherry-pick 到全部相关分支（先提交到当前分支，再用临时 worktree cherry-pick，原因见上）。
-- `main` 是 PR 目标分支，同时也是 jetson-nx 设备的部署分支——两者现在是同一个分支。
-- **当前设备在用哪个分支不要假设，先 `git branch --show-current` 确认**——本页曾经默认写死"本机=779"，结果在 jetson-nx 设备上直接读错，后来才发现对不上。
+- `jetson-nx` profile：insight3_a / insight3_b 红外相机机群（`infra1` 流）+ insight9_a。
+  专属能力：COLMAP（CUDA sm_87）编译进镜像、`/optimization` 开箱即用、WebRTC 硬件 H.264
+  显示、断电录制恢复。**目前只有这个 profile 会走 `build_release.sh` 打正式发布镜像**
+  （`build_release.sh` 会自己校验 `config/.device == jetson-nx`，选错了直接报错退出）。
+- `lite` profile：另一台开发机，insight3_a / insight3_b 红外机群（同款相机配置，无
+  jetson-nx 专属功能），只用于本地开发，不发布镜像。
+- `lite-779` profile：779 设备在用，insight7_a / insight7_b / insight9_a 彩色相机机群，
+  走 `color_compressed` 流，同样只用于本地开发。
+- 三个 profile **只应该在 `config/devices/<name>/` 那三个文件不同**——代码只有一份，不再
+  需要 cherry-pick 到"相关分支"，因为已经没有相关分支了。
+- **当前设备用的是哪个 profile 不要假设，先 `cat config/.device` 确认**——这是上一版
+  "先 `git branch --show-current` 确认"的等价物，同样的道理：本页曾经默认写死"本机=779"，
+  结果在 jetson-nx 设备上直接读错，后来才发现对不上。
 - push 权限因设备而异：有的设备没配 GitHub 凭据只能用户手动推，有的设备（含仓库级 `core.sshCommand` 指向自定义 key）可以直接推——遇到 push 失败先查 `git config core.sshCommand` 和 `user.name`/`user.email` 有没有在当前仓库（含 wiki clone，是独立的 git 配置）设置。
 
 ## 前端构建
