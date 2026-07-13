@@ -30,6 +30,12 @@
 
 **注意**：这次改的是 `config/devices/jetson-nx/cameras.json`（jetson-nx profile），只影响 jetson-nx 机群；如果 `lite`/`lite-779` profile 的设备也观察到类似的零散丢帧，需要单独评估是否在各自 profile 里做同样修复（相机/网络条件可能不同）。
 
+### 附：v1.0.5 升级 151 并实测 QoS 修复生效
+
+151 从 v1.0.4 升级到 v1.0.5（v1.0.4 保留可回滚）。**关键操作**：151 是已装机设备，`config/` 首装播种后不随镜像升级——镜像里烤好的 `reliable` 不会自动生效，必须手动把宿主机 `/home/nvidia/insight-dashboard-deploy/config/cameras.json` 的 `image_qos_reliability` 从 `best_effort` 改成 `reliable`（升级前已改，容器重建直接带上）。**给所有存量设备升级 v1.0.5 时都要记得这一步。**
+
+**验证**（相机机群此时已移到 151，三路 20/20/30fps）：连录两包 35s，insight9_a 压缩图**两包均 0.0% 丢帧**（升级前该机上为 0~2.4% 零散丢帧）；第一包 insight9_a IMU 有 0.53% 瞬态小缺口（刚重启后未稳定），第二包全部话题 OK。
+
 ### 附：v1.0.5 部署到全新设备 192.168.19.249
 
 第二台全新 Orin NX 首装，走部署与发布手册的使用者路径，全程远程完成：
