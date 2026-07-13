@@ -1,6 +1,6 @@
 # Insight Capture Dashboard — 产品需求文档（PRD）
 
-> 版本：2026-07-13 · 依据当前代码实际状态编写（deploy/jetson-nx 分支，功能面对 lite 系分支同样成立，差异仅标注处）
+> 版本：2026-07-13 · 依据当前主线版本（`deploy/jetson-nx` 分支）实际代码状态编写
 > 相关页：[Changelog 2026-07](Changelog-2026-07) · [使用手册](使用手册) · 仓库 [docs/DEPLOYMENT.md](https://github.com/NUSNiuMu/insight-capture-dashboard/blob/deploy/jetson-nx/docs/DEPLOYMENT.md)
 
 ## 1. 产品概述
@@ -12,7 +12,7 @@
 1. 实时监控多路相机图像与 VIO 轨迹，确保采集过程中设备工作正常；
 2. 把各相机独立的 VIO 世界系**在线对齐**到同一参考系（AprilTag 标定板），使三个模型在同一 3D 场景中以正确相对位姿显示；
 3. 录制 rosbag 数据包，验证完整性并对录制质量**打分筛选**，供下游训练管线使用（当前按整段 episode 消费）；
-4. （`deploy/jetson-nx` 专属）对录制的彩色图像做 COLMAP 视觉重建，与 VIO 轨迹做后处理优化对齐。
+4. 对录制的彩色图像做 COLMAP 视觉重建，与 VIO 轨迹做后处理优化对齐。
 
 ### 1.2 目标用户
 
@@ -26,15 +26,11 @@
   - **客户机**：`deploy/docker-compose.yml` 跑发布镜像（`image: insight-dashboard:$INSIGHT_VERSION`），只挂数据目录（`rosbags/`、`config/`、`outputs/`、`runs/`），换镜像不动客户数据，`deploy/update.sh` 一键升级/回滚；
 - ROS 2 Humble，`ROS_DOMAIN_ID=20`；相机经 USB 网口（`169.254.x.x` 每台独占一段）接入；开机时相机比主机先启动完成，会处于错误网络状态，`insight-camera-reboot.service` 在主机链路就绪后自动重启一次全部相机（见 3.11）。
 
-### 1.4 分支模型
+### 1.4 硬件与相机机群
 
-| 分支 | 部署机器 | 相机机群 | 图像流 | 专属能力 |
-|---|---|---|---|---|
-| `deploy/jetson-nx` | Orin NX | insight3_a / insight3_b（红外）+ insight9_a（彩色） | `infra1` | COLMAP 镜像内编译（`/optimization` 开箱即用）、WebRTC 硬件 H.264 显示、断电录制恢复 |
-| `deploy/lite-779` | 779（Jetson） | insight7_a / insight7_b / insight9_a（彩色） | `color_compressed` | — |
-| `deploy/lite` | 另一台部署机 | insight3_a / insight3_b（红外）+ insight9_a | `infra1` | — |
-
-三分支日常应只有 `config/cameras.json` 与 `config/board_calibration.json` 不同；通用代码修复需 cherry-pick 到相关分支，`deploy/jetson-nx` 专属能力（COLMAP、WebRTC、断电恢复）不必反向合并到 lite 系分支，除非对方也需要。`main` 为 PR 目标分支。
+- 主机：Jetson **Orin NX**；
+- 相机机群固定三台：**insight3_a / insight3_b**（红外，`infra1` 流）+ **insight9_a**（彩色），每台经独立 USB 网口（`169.254.x.x`）接入，配置见 `config/cameras.json`；
+- 新增同型号设备走 [DEPLOYMENT.md](https://github.com/NUSNiuMu/insight-capture-dashboard/blob/deploy/jetson-nx/docs/DEPLOYMENT.md) 使用者路径导入镜像即可，`config/cameras.json` 通常不需要为新设备改动，只有 `config/board_calibration.json`（跟具体标定板/摆放相关）视新设备情况可能需要重新标定。
 
 ## 2. 系统架构
 
@@ -42,11 +38,11 @@
 相机(USB net, ROS2 DDS) ──> multi_camera_dashboard_web.py（容器内，唯一后端）
                               ├─ rclpy 订阅：图像流 / vio_100hz / camera_info / hand keypoints
                               ├─ LiveAlignmentMixin：在线对齐标定
-                              ├─ WebRtcStreams（jetson-nx）：appsrc→硬件H.264编码→webrtcbin，图像页可选传输
+                              ├─ WebRtcStreams：appsrc→硬件H.264编码→webrtcbin，图像页可选传输
                               ├─ InprocessBagWriter / RecordingManager：rosbag 录制
                               │    （WAL+synchronous=OFF 存储 + 开机 _staging 孤儿自动恢复，容忍断电）
                               ├─ ScoringManager：调 traj_score.py 子进程（评分）+ analyze_bag（完整性校验）
-                              ├─ OptimizationManager：调 COLMAP pipeline（jetson-nx / main 分支镜像内置）
+                              ├─ OptimizationManager：调 COLMAP pipeline（镜像内置）
                               └─ aiohttp: 静态页(dist) + REST API + WebSocket(~20Hz pose 推流) + /ws/webrtc 信令
 浏览器（本机 kiosk Firefox / 远程 SSH 隧道）──> web_dashboard/dist（Babylon.js 前端，单 app.js）
 宿主机可选：multi_camera_dashboard_qt.py（Qt 原生监控窗口，左半屏，绕过 GNOME workarea）
@@ -70,7 +66,7 @@
 
 目标：求每路相机 `VIO world → board_center` 的 4×4 锚定变换；标定完各自锁定、持久化（`config/alignment/live_alignment_state.json`），重启自动加载。
 
-- **标定板**：官方 Kalibr AprilGrid 6×6（36h11）。⚠️ OpenCV 配置语义换算：`marker_separation_m` 需按各分支 `board_calibration.json` 实际标定值（检测黑框间距，非 Kalibr 规格页的白色通道尺寸）、`board_id_layout=row_mirrored`（apriltag/Kalibr 角点约定透过 OpenCV 视角为行镜像）。详见[校准原理与参数](校准原理与参数)。
+- **标定板**：官方 Kalibr AprilGrid 6×6（36h11）。⚠️ OpenCV 配置语义换算：`marker_separation_m` 需按 `config/board_calibration.json` 实际标定值（检测黑框间距，非 Kalibr 规格页的白色通道尺寸）、`board_id_layout=row_mirrored`（apriltag/Kalibr 角点约定透过 OpenCV 视角为行镜像）。详见[校准原理与参数](校准原理与参数)。
 - **板位姿求解**：`matchImagePoints` → `solvePnPRansac`（剔除误检 tag）→ IPPE 双解消歧（平面双解翻转防护，可用倾角 ~±75°）→ LM 精化 → 重投影 RMS 门控（2.0px）。
 - **逐样本锚定**：每帧检测配对该帧时间戳插值的 VIO 位姿生成锚候选，MAD 剔除离群 + 锚散布硬顶（0.05m/3°），凑够 12 内点平均出解；校准**不要求静止**。
 - **质量数字化**：每次出解带 `anchor_rms=XXmm/X.XXdeg`（毫米级为佳），日志 `/tmp/insight_live_alignment.log`。
@@ -81,7 +77,7 @@
 多路相机实时画面，两条传输通道并存：
 
 - **HTTP JPEG 轮询**（默认，全平台兼容）：支持 NV12/mono8/bgr8/rgb8/压缩流全彩解码，单路点击放大；
-- **WebRTC 硬件 H.264**（`deploy/jetson-nx` 专属，`webrtc_available` 为真时前端自动优先选用，浏览器不支持 `RTCPeerConnection` 或后端不可用则自动回退到 HTTP 轮询）：appsrc → `nvv4l2h264enc` 硬件编码 → `webrtcbin`，`/ws/webrtc?camera=<name>` 走信令；ICE 候选按机内 mDNS 主机名解析（阻塞操作已挪出事件循环，避免卡死其他信令）；码率按分辨率×帧率动态计算。
+- **WebRTC 硬件 H.264**（`webrtc_available` 为真时前端自动优先选用，浏览器不支持 `RTCPeerConnection` 或后端不可用则自动回退到 HTTP 轮询）：appsrc → `nvv4l2h264enc` 硬件编码 → `webrtcbin`，`/ws/webrtc?camera=<name>` 走信令；ICE 候选按机内 mDNS 主机名解析（阻塞操作已挪出事件循环，避免卡死其他信令）；码率按分辨率×帧率动态计算。
 - 手部关键点覆盖层（vision_msgs），仅作用于显示画面，不改变 bag 内保存的原始图像。
 
 ### 3.4 录制页（`/recording`）
@@ -90,7 +86,7 @@
 - 自定义包名（默认 `insight_record_YYYYMMDD_HHMMSS`），Start/Stop 进程内 rosbag 录制；
 - 系统负载指示（1 分钟 load 对容器 CPU 配额，绿/黄/红提示掉帧风险）；
 - 输出目录优先级：CLI `--rosbag-dir` > `INSIGHT_ROSBAG_DIR` > `config/post_processing.json` > `rosbags/`；
-- **断电录制恢复**（`deploy/jetson-nx`）：存储用 WAL + `synchronous=OFF`（`config/rosbag_storage_sqlite3.yaml`），断电只丢最后几秒未刷盘数据、不会整包损坏；开机自动扫描 `rosbags/_staging/` 抢救断电孤儿（`RecordingManager.start_orphan_recovery`），已合并恢复的孤儿不会在下次开机重复处理。
+- **断电录制恢复**：存储用 WAL + `synchronous=OFF`（`config/rosbag_storage_sqlite3.yaml`），断电只丢最后几秒未刷盘数据、不会整包损坏；开机自动扫描 `rosbags/_staging/` 抢救断电孤儿（`RecordingManager.start_orphan_recovery`），已合并恢复的孤儿不会在下次开机重复处理。
 
 ### 3.5 Bags 页（`/bags`）
 
@@ -110,7 +106,7 @@
 - 输出分项明细：base_score、两类罚分、坏段数/时长/最长段、usable_fraction，前端卡片逐路展示；
 - 结果落盘 `outputs/results/scores/`。
 
-### 3.7 轨迹优化页（`/optimization`，`deploy/jetson-nx` 与 `main` 分支镜像内置 COLMAP，开箱即用；lite 系分支不含此依赖）
+### 3.7 轨迹优化页（`/optimization`，COLMAP 编译进镜像，开箱即用）
 
 选包 + 选相机 → 调 COLMAP pipeline（`looper-vio-colmap-handoff`）做视觉重建轨迹优化；进度/日志实时展示，结果 3D 对比原轨迹；run 结果持久化可重新加载。
 
@@ -155,7 +151,7 @@
 | `rosbags/` | 录制数据包（含 `_staging/` 断电孤儿暂存区） | 否 |
 | `outputs/results/{integrity,scores,optimized}/` | 完整性/评分/优化产物 | 否 |
 | `config/alignment/live_alignment_state.json` | 对齐锚定持久化 | 否（勿提交） |
-| `config/cameras.json` / `board_calibration.json` | 机群与板配置 | 是（分支间不同） |
+| `config/cameras.json` / `board_calibration.json` | 机群与板配置 | 是 |
 | `config/rosbag_storage_sqlite3.yaml` | 录制存储参数（WAL + synchronous=OFF） | 是 |
 | `web_dashboard/dist/` | 前端构建产物 | 是 |
 
