@@ -4,6 +4,31 @@
 
 ---
 
+## 2026-07-14 · 合并阶段裁剪启动错位 + 丢帧统计如实化 + VIO 打分本机重新校准
+
+**提交**：`a15fc87`（main）`scripts/post_processing.py`、`scripts/check_bag.py` · `4d07c89`（main）`scripts/traj_score.py`
+
+**背景**：接续同日早些时候的 netdev_max_backlog 修复（见下一条），用 dashboard 真实录制链路复测时，`/api/integrity/run`（Scoring 页实际调用的接口）仍然偶发误报 FAIL——查到是另一个独立问题：每台相机的 IMU/VIO/camera_info 走 `ros2 bag record` 子进程录制，子进程各自的 DDS 发现耗时不同（实测 0.1-1.8 秒），子进程晚开始的那几百毫秒里没有数据，快速模式的 loss 计算把这段"还没开始录"误判成"丢了"。
+
+### 1. 合并阶段自动裁剪对齐（`a15fc87`，`post_processing.py`）
+
+**做了什么**：`RecordingManager._merge_worker` 在 `_convert_merge` 合并出单个 bag 之后，新增 `_trim_startup_skew`：找每个"帧类"话题（`check_bag.nominal_for()` 有标称频率的，即 IMU/VIO/camera_info/image）自己最早一条消息的时间，取所有话题里最晚的作为对齐点，把对齐点之前的帧类话题数据整体删掉——保留下来的每个话题要么从自己真正的起点完整，要么整段不在，不会再出现"起了但缺开头几条"。同步重写 `metadata.yaml` 的 `starting_time`/`duration`/各话题 `message_count`。**裁剪上限 2 秒**：超过这个值不再往下裁，剩余差距保留为真实缺口并在合并日志报警——超过 2 秒说明相机真的卡顿，不该被静默吞掉。`tf_static` 等 latched 话题完全不参与裁剪和对齐点计算，避免丢真实静态数据、也避免早发的 latched 样本把对齐时间拉回原点。
+
+**怎么验证的**：合成单元测试（不需要真相机）验证对齐、2 秒上限、已对齐时不动手三种情形，见 `~/workspaces/insight_capture_tests/test_trim_startup_skew_20260714.py`；151 真机录了 60 秒真实数据，合并日志正确打出 `Trimmed 1.50s...`，裁剪后所有帧话题 start_lag 落在 0.000-0.038 秒（噪声级）；`ros2 bag info`/`ros2 bag play` 确认改写后的 metadata.yaml 仍是标准工具可读的合法格式。
+
+### 2. `check_bag.py` 精度调整（`a15fc87`）
+
+- `DEFAULT_WARMUP_S`：2.0 → **0**。裁剪已经从源头解决了启动错位问题，不再需要这个"一刀切扣除固定额度"的宽容——它之前既能遮住启动抖动，也同样能遮住录制中段的真实丢帧（例如 IMU 均值 395-398Hz 时报出 0% loss 就是这个宽容额度导致的）。
+- `vio_100hz` 标称频率：100.0 → **99.0**。排查另一次误报时发现：完全裸的 `ros2 topic hz`（零录制代码介入）测三台相机的 vio_100hz，稳定在 99.19-99.31Hz（标准差仅 ~0.0025s，不是偶发丢包，是 VIO 解算本身的周期就做不到严格 10ms）。标称值定 100 会把一个健康话题误判成丢帧。
+
+**怎么验证的**：用 Playwright 直接操作 151 上的真实网页（不是模拟 curl）：打开 Recording 页 → 填包名 → Start → 等待 → Stop → 等合并完成 → 跳转 Scoring 页 → 选包 → 点 Scoring 按钮 → 等结果。两轮真实验证（修复前后对比 + 换新数据线之后的完整复测，含相机重连）均显示 Scoring 页绿色 **"Complete — no frame loss above 0.5% on any topic"**、Bags 页徽章 `complete`、浏览器控制台无报错。第二轮复测顺带确认 VIO 打分功能本身也正常出结果（`/api/scoring/run` 异步任务）。
+
+### 3. VIO 打分基准从本机（192.168.19.222）历史数据重新校准（`4d07c89`，`traj_score.py`）
+
+**做了什么**：原基准是 2026-07-10 的 fleet 历史校准（33 组 bag×相机样本，中位数 `median_L=-3.743` 映射到约 75 分）。改为只用**本机自己**的录制历史：本机 `rosbags/` 下全部历史录制，排除 <5 秒的冒烟测试片段后剩 53 组样本（每段录制 × 每台相机的 `vio_image_cov`），取 `L=(log10(p50)+log10(p90))/2` 的中位数 `-3.9195`（trace ≈ 1.2e-4），把这个"本机相对 fair"的水平映射到 **80 分**（而不是原来对应的 ~75）。sigma（分布展开度）保留原值 0.412 不变——53 个样本重新估计展开度样本量偏少，只挪锚点已经满足这次的诉求。
+
+**怎么验证的**：数值验证 `base_score(median_L) == 80.00`；用本机和 151 上各一段真实 bag 分别验证打分结果符合新公式换算（如 insight3_b 某段从旧基准下的 87.6 变为新基准下的 84.9，与本机数据更贴近的尺度一致）。
+
 ## 2026-07-14 · IMU 零散丢帧根因修正：不是存储层，是主机网卡 NAPI backlog 队列溢出
 
 **提交**：`953cd94`（main） · `scripts/host_setup.sh`、`docs/USAGE.md`；151 上手动同步部署机副本并持久化 sysctl
