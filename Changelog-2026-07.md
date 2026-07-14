@@ -4,6 +4,32 @@
 
 ---
 
+## 2026-07-14 · IMU 零散丢帧根因修正：不是存储层，是主机网卡 NAPI backlog 队列溢出
+
+**提交**：`953cd94`（main） · `scripts/host_setup.sh`、`docs/USAGE.md`；151 上手动同步部署机副本并持久化 sysctl
+
+**起因**：`check_bag.py` 默认快速模式（metadata 计数，见 `28d9370`）对同一份录制报 400Hz IMU **0% loss**，但 `avg_hz` 显示只有 395-398Hz——快速模式的 warmup 宽限（默认 2 秒 × 标称频率）把这部分真实丢帧悄悄吸收掉了；`--deep`（逐消息时间戳分析）在同一份 bag 上如实报出 **0.47%-0.94%** 丢帧，缺口分散在整个录制过程中，不集中在开头。
+
+**排查过程（按尝试顺序，全部在 151 上实测）**：
+
+1. **先怀疑录制架构本身**：把 IMU/VIO 从 `ros2 bag record` 子进程迁移成进程内常驻订阅（意图消除子进程冷启动的 DDS 发现延迟）。隔离单元测试完美（0% loss，`tf_static` latched 缓存正确重放），但接入真实相机后**严重退化**：图像流从 20Hz 掉到 10-11Hz，IMU 丢帧不降反升到 59.7%+。定位到 400Hz 原始消息在与 dashboard 主进程共享的 GIL 上产生了争用——`ros2 bag record` 子进程方案的真正价值不只是"避免同一话题挂两个订阅者"（`inprocess_bag_writer.py` 里写的原因），还有"独立进程=独立 GIL"，这一点在 400Hz 才会显现，在图像/VIO 的 20-100Hz 不会。**已完整回滚**，不建议再尝试。
+2. **转向存储层**：依次测试订阅端 QoS 历史深度（10→200）、WAL checkpoint 阈值（默认→10 倍）、彻底不用 WAL 换 `journal_mode=MEMORY`——四种配置丢帧率都在 0.6%-0.9% 的同一噪声带里，无一有效。
+3. **决定性排除实验**：完全不录制，只挂一个裸的 `ros2 topic hz` 订阅，同样测得 ~397Hz——证明丢帧发生在录制代码接触消息**之前**，跟存储层、录制架构完全无关。
+4. **转向主机网络层**：`ip -s link show <相机对应网口>` 发现三个接口本身有累计丢包（1.44%/0.37%/0.55%）；`cat /proc/interrupts | grep xhci` 显示三台相机的 USB-以太网中断全部落在同一个 CPU 核上；`/proc/net/softnet_stat` 确认该核的 NAPI backlog 队列（默认 1000 条）在丢包，且 `time_squeeze` 恒为 0（不是 CPU 处理不过来，纯粹是队列太浅，突发流量瞬间填满）。
+
+**修复**：`net.core.netdev_max_backlog` 从默认 1000 调到 8192，写入 `/etc/sysctl.d/99-dds-rx-buffers.conf`（与已有的 rmem/wmem 调优同一个文件，`scripts/host_setup.sh` 负责写入+持久化）。
+
+**怎么验证的**：151 上前后各测一轮：
+
+| 状态 | IMU 丢帧（3 台相机） | 备注 |
+|---|---|---|
+| 默认 backlog=1000（基线） | 0.47% / 0.51% / 0.59% | `check_bag --deep --warmup 0` |
+| 各种存储层改动（4 种配置） | 0.6%-0.94%（均无改善） | QoS 深度、WAL checkpoint、去 WAL |
+| **backlog=8192（修复后，纯 IMU 子进程测试）** | **0.0% / 0.0% / 0.0%** | 400.0Hz，0 missing，接口 dropped 计数在录制窗口内完全没有增长 |
+| **backlog=8192（修复后，完整 100 秒生产录制，15 话题）** | **0.0%（IMU）**，VIO_100hz 0.01-0.04% | 通过真实 `/api/recording/start`，全部话题 OK |
+
+**注意**：`scripts/host_setup.sh` 不随镜像升级自动同步，151 上是手动拷贝部署目录副本 + 直接写 `/etc/sysctl.d/99-dds-rx-buffers.conf` 持久化的（脚本自身的幂等检查只看当前生效的 sysctl 值，如果之前已经用 `sysctl -w` 临时改过，重跑脚本会误判"已配置"而跳过写文件——这次就踩了一次，最后是手动确认文件内容补上的）。`build_release.sh` 打的正式发布包目前还没带上这个改动，下次正式发布前需要重新打包验证。其他设备（249、lite/lite-779 profile）如果也表现出"高频小消息话题分散丢帧、image 正常"的模式，应独立评估应用同样的修复。
+
 ## 2026-07-13 · v1.0.6：完整性检查秒级返回（metadata 计数模式）+ run_dashboard 等全部相机上线；发布并升级 151
 
 **提交**：`28d9370` `224e917` `d083a4b` `b107956`（main，发布为 v1.0.6） · `scripts/check_bag.py`、`scripts/run_dashboard.sh`、`scripts/multi_camera_dashboard_web.py`、`web_dashboard/src+dist/app.js`、`docs/USAGE.md`、`.dockerignore`
