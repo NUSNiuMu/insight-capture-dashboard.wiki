@@ -4,6 +4,31 @@
 
 ---
 
+## 2026-07-15 · Telemetry Ink 深色仪表主题：全页面视觉重设计
+
+**提交**：`fbeed6c`（main）· `web_dashboard/src/styles.css`、各页 HTML（仅缓存版本号）
+
+### 做了什么
+
+- 按 Anthropic 官方 frontend-design skill 的设计流程 + theme-factory 的定制主题流程（用户从 Telemetry Ink 定制方案 / Tech Innovation / Midnight Galaxy 三个候选中选定前者），把原本"暖白工作台 + 暗色 3D"的双主题统一为一套深色仪表主题：
+  - 基底深空蓝黑 `#0A0F1C`（刻意不用纯黑），面板 `#101624`/`#131B2C`；
+  - 主强调信号琥珀 `#FFB020`（示波器荧光/录制语义），用于主按钮、导航激活态、焦点环、fps 读数；数据值用遥测青 `#5EC8E5`；live 绿/错误红语义保留；
+  - 标题/导航/按钮/标签统一用系统等宽字体栈（遥测终端感），正文保持已内嵌的 Inter Variable；
+  - Signature 元素：页面大标题与 3D 相机墙标题下的"示波器刻度线"条，fps 徽章改为仪表读数样式。
+- **纯视觉层改动**：全部选择器、布局属性、id/class/data 钩子、JS 切换的状态类（minimized/maximized/is-stale/system-load-* 等）一律未动，零 JS 改动，HTML 只更新了样式表缓存版本号；响应式断点与 prefers-reduced-motion 支持原样保留。
+
+### 为什么
+
+用户要求参照 frontend-design 原则重做视觉并用 theme-factory 出一个适合"多路视频流 + 3D pose 可视化"监控场景的深色科技风主题。操作员在暗环境长时间盯屏，暖白页面与暗色 3D 页之间切换刺眼；统一深色也让相机画面和 3D 场景成为视觉主体。
+
+### 怎么验证的
+
+- 两个 skill 通过 `claude plugin marketplace add anthropics/skills` + `plugin install example-skills` 安装，按 SKILL.md 流程执行（主题经用户显式确认后才应用）。
+- Playwright 无头加载 /3d、/recording、/bags、/scoring、/settings 五个页面：零 console/页面错误，逐页截图人工复核视觉统一性。
+- 交互冒烟：Settings 页 stick-figure 开关点击往返正常（状态文本双向正确），确认零 JS 改动无功能回归。
+
+---
+
 ## 2026-07-15 · 火柴人骨架首次实测反馈修复：开关门控、圆点尺寸、左右手闪烁
 
 **提交**：`9b4fae5`（main）· `scripts/hand_overlay.py`、`web_dashboard/src/app.js`
