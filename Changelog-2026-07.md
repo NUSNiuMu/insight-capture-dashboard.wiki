@@ -4,6 +4,32 @@
 
 ---
 
+## 2026-07-15 · Dashboard 工作台视觉重构、3D 视图整合与相机流性能优化
+
+**提交**：`148528f`（main）· `web_dashboard/src/`、`web_dashboard/dist/`、`web_dashboard/build.js`、`scripts/multi_camera_dashboard_web.py`
+
+### 做了什么
+
+- 重构 Dashboard 的整体信息架构：非 3D 页面统一使用侧边导航、顶部状态栏和暖白/低饱和绿色工作台配色；引入本地 Inter Variable 字体，并针对普通电脑与宽屏显示器增加响应式字号，改善跨屏幕可读性。
+- 将相机画面和 rosbag 回放入口合并到 3D Spatial View，`/images` 与首页改为跳转 `/3d`。3D 顶部删除冗余标题区，将回放、对齐校准、相机状态和轨迹控制上移，减少画布遮挡和页面跳转。
+- 3D 地面由三角形线框改为规则方格，同时按最终需求恢复 Git 原始深蓝黑场景背景及网格颜色，保留新的布局和交互结构。
+- 优化 3D 与相机流共存时的渲染开销：关闭 Babylon.js `preserveDrawingBuffer`，设置适度硬件缩放并把 3D 渲染限制为 30 FPS；位姿 payload 的构建与 JSON 序列化移到 executor，避免阻塞 aiohttp 事件循环和相机帧 HTTP 响应。
+- 精简 Rosbags 页面：删除顶部三个概览框和每条 bag 的完整路径，改为更清晰的序号、时长、大小、消息数、topic 数及状态布局。
+- 精简 Recording 页面：删除每个 ROS topic 下重复显示的完整 topic 名称；Recorder Log 容器高度改为适配实际日志内容，避免出现过长的黑色空白区域。
+- Scoring、Optimization、Settings 等页面同步到统一的工作台视觉系统；构建脚本增加本地字体复制，`dist` 已重新生成。
+
+### 为什么
+
+原界面存在三个相互关联的问题：信息分散导致实时操作需要在 Images 和 3D 页面之间切换；3D 与视频流并行时事件循环和 GPU 渲染开销使相机显示帧率明显下降；旧页面字号偏小、颜色和组件结构不统一，在电脑显示器上可读性不足。此次改动把实时监看集中到一个工作区，同时降低渲染和序列化对图像响应的影响，并统一整个产品的视觉层级。
+
+### 怎么验证的
+
+- 在 `web_dashboard/` 执行 `npm run build`，成功生成全部 HTML、JavaScript、CSS 和字体资源到 `dist/`。
+- 执行 `node --check dist/static/app.js`，JavaScript 语法检查通过。
+- 执行 `git diff --check`，未发现空白符或补丁格式错误。
+- 核对路由与资源：`/images` 和首页均指向 `/3d`，3D 页面包含 camera dock、rosbag playback、alignment、camera status/trail 控件；Inter 字体同时存在于 `src/fonts/` 和 `dist/static/fonts/`。
+- 核对最终场景颜色与 Git 原始值一致：Babylon.js clear color 为 `(0.03, 0.08, 0.11, 1.0)`，网格颜色为 `(0.07, 0.14, 0.18)`、透明度 `0.55`。
+
 ## 2026-07-14 · 合并阶段裁剪启动错位 + 丢帧统计如实化 + VIO 打分本机重新校准
 
 **提交**：`a15fc87`（main）`scripts/post_processing.py`、`scripts/check_bag.py` · `4d07c89`（main）`scripts/traj_score.py`
