@@ -4,9 +4,34 @@
 
 ---
 
+## 2026-07-15 · 3D 火柴人骨架：IK 手臂 + 21 点手部骨架 + 圆点显示模式
+
+**提交**：`0357c86`、`4bd2388`（main）· `scripts/hand_overlay.py`、`scripts/multi_camera_dashboard_web.py`、`scripts/post_processing.py`、`web_dashboard/src/app.js`、`web_dashboard/src/settings.html`
+
+### 做了什么
+
+- 3D 场景新增火柴人骨架层：每只手一条"肩→肘→腕"两段手臂骨骼（肩部锚定在头部位姿的本地坐标系随头转动，肘部由固定臂长的余弦定理双骨 IK 解算合成——是"编"出来的合理近似，不是追踪数据），以及锚定在腕部位姿上的 MediaPipe 21 点手部骨架（按手指分组着色，与 2D 图像叠加层同拓扑同配色）。
+- 手部形状数据来自 HandEngine 的 `hand`/`hand_keypoints` 检测（纯 2D 像素坐标，无深度）：以腕点为原点、腕到中指根距离归一为 1 做尺度归一化，再加固定的合成 z 偏移防止手完全平面化。手的 3D 位置完全由既有的腕部 VIO 位姿提供，不做深度估计。
+- `hand`/`hand_keypoints` 加入默认录制 topic 集合，并补齐 `/bagplay` 影子订阅与 `ros2 bag play` remap 条目：回放 bag 现在能同时驱动 2D 图像手部叠加层（原本回放时直接失效）和新的 3D 骨架。回调门控从"回放时早退"改为与图像/位姿一致的 `is_live` 双向门控。
+- Settings 页新增全局"Stick-figure mode"开关（`POST /api/settings/stick-figure`，内存态）：开启后 3D 场景不加载 GLB 相机模型，改用三个角色配色的大圆点（头 12cm、手 9cm）表示位姿，骨架线成为画面主体。开关状态随 pose 广播下发，翻转后下一个 tick 双向自动重建视觉，无需刷新页面。
+
+### 为什么
+
+回放分析时需要直观看到操作者的身体姿态（头、双手、手臂弯曲、手指开合），此前 3D 场景只有三个孤立的 GLB 模型，手部检测数据也只画在 2D 图像上且回放时完全不可用。圆点模式让骨架线不被相机模型遮挡，接近参考效果图的观感。
+
+### 怎么验证的
+
+- IK/归一化数学单测 23/23 通过（骨长精确到 1e-3、越界钳制、退化姿态无 NaN、归一化原点/尺度/轴向正确），测试脚本在 `~/workspaces/insight_capture_tests/test_arm_ik_hand_norm_20260715.py`。
+- 端到端：合成 HandEngine 消息注入真实后端，`/ws` payload 两只手均带 `shoulder_position`/`elbow_position`，右手 21 点 `hand_landmarks` 归一化正确、未发布的左手正确为 null；Playwright 加载 `/3d` 零 console 错误，`arm-rig`（3 顶点）/`hand-rig`（42 顶点、挂在腕节点下）mesh 全部启用。
+- 圆点开关 e2e 9/9 通过：关→10 个 GLB mesh 无圆点；开→3 个圆点、GLB 全部释放、手臂骨骼不受影响；关→GLB 恢复；Settings 页 checkbox 双向驱动同一端点。
+- 性能无回归：广播间隔 77.9ms（改动前 74ms），`hand_parse` 实测占 0.0–0.1% 单核。
+- **遗留待验证**：`HAND_CLASS_TO_ROLE`（hand_overlay.py）中检测 class_id 与物理左右手的映射未经真实数据核实——insight9_a 的 HandEngine 实际在跑（15Hz，视野无手时发空检测），在头部相机前挥动单只手即可肉眼核对 3D 骨架挂载的腕节点是否正确，镜像则交换该映射表两值。
+
+---
+
 ## 2026-07-15 · Dashboard 工作台视觉重构、3D 视图整合与相机流性能优化
 
-**提交**：`148528f`（main）· `web_dashboard/src/`、`web_dashboard/dist/`、`web_dashboard/build.js`、`scripts/multi_camera_dashboard_web.py`
+**提交**：`5329a22` + `328ec77`（main，原单条提交 `148528f` 已拆分为前端重构与后端广播修复两条并 force-push 重写）· `web_dashboard/src/`、`web_dashboard/dist/`、`web_dashboard/build.js`、`scripts/multi_camera_dashboard_web.py`
 
 ### 做了什么
 
