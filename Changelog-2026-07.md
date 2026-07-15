@@ -4,6 +4,14 @@
 
 ---
 
+## 2026-07-15 · 暖纸主题字号整体上调
+
+**提交**：`07deb95`（main）· `web_dashboard/src/styles.css`
+
+用户反馈主题改版后字体偏小（等宽标题字在相同像素下视觉上也比 Inter 更小，叠加放大了问题）。可读性覆盖层整体上调 1-2px（正文 14→15px、按钮 12→13px、输入框 13→14px、日志 10→11px 等），大标题从 clamp(26-40px) 恢复到 clamp(32-48px)，h2/统计数字同步放大，≥1800px 视口档位同步上移。Playwright 验证 /recording、/3d 零错误并截图复核。
+
+---
+
 ## 2026-07-15 · 暖纸主题微调：3D 场景与日志区改浅、去掉刻度线
 
 **提交**：`3ced616`（main）· `web_dashboard/src/app.js`（仅视觉常量）、`web_dashboard/src/styles.css`
