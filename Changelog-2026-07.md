@@ -4,6 +4,24 @@
 
 ---
 
+## 2026-07-15 · 暖纸主题微调：3D 场景与日志区改浅、去掉刻度线
+
+**提交**：`3ced616`（main）· `web_dashboard/src/app.js`（仅视觉常量）、`web_dashboard/src/styles.css`
+
+### 做了什么
+
+- 用户反馈暖纸主题下残留的深色块突兀（3D 轨迹场景、录制页 Recorder log、优化页 Pipeline activity），且标题下的刻度线横条看着奇怪：
+  - Babylon 主场景 clearColor 改暖纸色、网格线改暖灰（app.js `createScene` 里的纯视觉常量）；优化页轨迹图同样改暖纸底，VIO/COLMAP 线色对齐 CSS 图例色（--red/--green）；
+  - Recorder log / Pipeline activity 日志区改为浅暖纸面 + 暖墨文字；
+  - 页面标题和 3D 相机墙标题下的刻度线全部移除，只留一条普通细线；
+  - "屏幕保持深色"的例外现在只剩相机视频框体（视频周围亮底确实眩光）。
+
+### 怎么验证的
+
+- Playwright 无头加载 /3d、/recording、/optimization：零 console/页面错误，逐页截图复核（3D 场景呈绘图纸效果，轨迹绿/蓝轴线在浅底上清晰）。
+
+---
+
 ## 2026-07-15 · Daylight Telemetry 暖纸主题：应用户要求由深色改为浅色暖色
 
 **提交**：`a6fe134`（main）· `web_dashboard/src/styles.css`、各页 HTML（仅缓存版本号）
