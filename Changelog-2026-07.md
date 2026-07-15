@@ -4,6 +4,24 @@
 
 ---
 
+## 2026-07-15 · Daylight Telemetry 暖纸主题：应用户要求由深色改为浅色暖色
+
+**提交**：`a6fe134`（main）· `web_dashboard/src/styles.css`、各页 HTML（仅缓存版本号）
+
+### 做了什么
+
+- 用户反馈不喜欢深色主题，要求浅色暖色。经 theme-factory 流程确认（定制 Daylight Telemetry vs Golden Hour / Desert Rose 预设，用户选定制方案）后重做配色层，保留上一版的仪表设计语言（等宽标题、刻度线 signature、琥珀主强调）：
+  - 组织隐喻："**控制台是纸，屏幕是暗的**"——页面 chrome（背景 `#F6F0E4` 暖米纸、面板 `#FFFCF5`、侧栏 `#EFE8D8`）全部浅暖；固有的"屏幕"内容（相机视频框体、3D 画布、终端日志、轨迹图）保持深色，避免视频四周亮底眩光；
+  - 琥珀 `#FFB020` 填充 + 赭石 `#B87700` 描边/文字（纸面上 AA 对比度），数据值深青 `#0E7490`，状态绿/红转暖调。
+- 仍是纯视觉层：零 JS 改动，选择器/布局属性/状态类全部不动，HTML 只更新样式表缓存版本号。
+
+### 怎么验证的
+
+- Playwright 无头加载 /3d、/recording、/bags、/settings：零 console/页面错误，逐页截图人工复核；
+- Settings stick-figure 开关往返冒烟正常，确认无功能回归。
+
+---
+
 ## 2026-07-15 · Telemetry Ink 深色仪表主题：全页面视觉重设计
 
 **提交**：`fbeed6c`（main）· `web_dashboard/src/styles.css`、各页 HTML（仅缓存版本号）
