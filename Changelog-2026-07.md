@@ -4,6 +4,22 @@
 
 ---
 
+## 2026-07-15 · 3D 手部骨架防闪烁（track 生命周期）+ Spatial 视图渲染降负
+
+**提交**：`f9ddf62`（main）· `scripts/hand_overlay.py`、`web_dashboard/src/app.js`、`web_dashboard/src/*.html`
+
+### 做了什么
+
+- **3D 手部骨架 track 生命周期**：HandEngine 即使手稳定在视野内，单帧检出率也远低于 100%，且漏检帧发布的是"空检测数组"而不是"没有消息"——此前 3D 骨架只渲染"有新检测"的帧，导致每秒闪烁数次。新增按 teleop role（left_hand/right_hand）独立维护的 `HandRoleTrack` 生命周期：`birth`（连续 3 次命中、允许 0.3s 间隔容错才让骨架出现，过滤单帧误检）+ `coast`（出现后断检最长保持 0.5s 上一姿态，而不是立即消失）。2D 图像叠加层不受影响，本来就能容忍漏检帧不可见，不需要这套逻辑。
+- **Spatial 视图（/3d，已合并实时画面）渲染降负**：3D 场景渲染循环从 30fps 降到 20fps（匹配 pose 广播的 15Hz，此前一半帧在重绘同一份姿态数据）；BabylonJS 硬件缩放从 1.15 提到 1.4（WebGL 缓冲实际渲染像素减少约 1/3）。目的是给 Firefox 合成线程减负——该线程同时要合成三路 WebRTC `<video>` 元素，此前实测被跑满整核。
+
+### 怎么验证的
+
+- 手部骨架：`~/workspaces/insight_capture_tests/test_hand_track_lifecycle_20260715.py`，合成 30s@15Hz、15% 逐帧漏检序列跑 track 生命周期，11 项断言全过；关键对比——同一份漏检序列下，旧逻辑（"这帧有检测就渲染"）可见性翻转 110 次（3.7 次/秒，肉眼即闪烁），新逻辑仅 1 次。另有 `test_hand_track_e2e_ws_20260715.py` 接真实 WebSocket 广播复验状态转移次数落在预期区间（3-6 次：出生/coast 死亡/重生，而非逐漏检帧翻转）。
+- 渲染降负：本次会话未重新量化 Firefox 合成线程占用/显示帧率，`build_release.sh` 检查清单里的"关键页面无 console 报错"这一项也未重跑；下次接触这块代码时应先用 `test_3d_camera_fps_20260715.py`（Playwright 起 /3d 读 fps 标签）复测一遍再改动。
+
+---
+
 ## 2026-07-15 · 视频流+3D 并存帧率优化第二轮：WebRTC 硬件降采样 + 广播降频
 
 **提交**：`b76930a`（main）· `scripts/webrtc_stream.py`、`scripts/multi_camera_dashboard_web.py`
