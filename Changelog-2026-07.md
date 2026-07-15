@@ -4,6 +4,23 @@
 
 ---
 
+## 2026-07-15 · 视频流+3D 并存帧率优化第二轮：WebRTC 硬件降采样 + 广播降频
+
+**提交**：`b76930a`（main）· `scripts/webrtc_stream.py`、`scripts/multi_camera_dashboard_web.py`
+
+### 做了什么
+
+- **WebRTC 流编码前 VIC 硬件降采样**：此前编码管线按相机原始分辨率 1088×1920@30fps 输出，而相机墙缩略图只显示 ~300px 宽——kiosk 浏览器（Firefox RDD 进程）软件解码这三路流实测吃掉整整一个核，解码像素的 93% 被缩小丢弃。现在利用管线里已有的 nvvidconv（Jetson VIC 硬件缩放，零 CPU）在编码前把宽度钳到 `STREAM_MAX_WIDTH=540`（保持宽高比、NV12 偶数对齐）。实测日志确认：`1088x1920 -> 540x952 at 2313 kbps`（原 9400 kbps，像素量 1/7.2）。代价：maximize 放大面板时画面从 540p 拉伸、偏软。
+- **pose 广播目标频率 20→15Hz**：单次 payload 构建+序列化实测仅 ~4ms，广播间隔拖到 ~82ms 的真凶是 GIL 竞争（300Hz 位姿回调 + 3 路 JPEG worker + GStreamer 线程）。降频后 tick 相对排期的超时从 +32ms 缩到 +15ms，p95 抖动 113→100ms，轨迹视觉无差别。trace 四舍五入同时改为一次 np.round（替代 300 次迭代的 Python 循环，实测 2 倍快）。
+
+### 怎么验证的
+
+- 编码端：真实浏览器会话触发新管线，后端日志确认降采样分辨率与码率；
+- 广播：WS 采样 45 帧测间隔（mean 81.8ms/p95 100.4ms vs 改前 82.6/112.9，注意目标周期已从 50ms 变为 66.7ms，超时余量明显收窄）；
+- **待确认**：kiosk 端解码 CPU（RDD 进程）与相机墙显示帧率——验证时 kiosk 未运行，等重新打开后观察（预期 RDD 从 ~106% 降到 ~15%，显示帧率回到 25-30fps）。
+
+---
+
 ## 2026-07-15 · 暖纸主题字号整体上调
 
 **提交**：`07deb95`（main）· `web_dashboard/src/styles.css`
