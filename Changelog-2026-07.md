@@ -4,6 +4,37 @@
 
 ---
 
+## 2026-07-22（深夜六）· 清理旧 dashboard 路径；WebRTC/hand-overlay 运行链路加固
+
+**提交**：`5758b45`、`e3c6838`、`27e1111`、`7edd0bb`（main）· `scripts/multi_camera_dashboard_web.py`、`scripts/hand_overlay.py`、`web_dashboard/`、部署与文档文件
+
+### 为什么
+
+旧 Qt dashboard、Images 页面和 STL 导出链路已经不在当前容器运行路径上，却仍被版本库、文档或构建脚本保留；同时，真实三路画面 + 3D + hand overlay 场景暴露出两个运行问题：
+
+1. 手势骨骼的异步合成结果此前只会写回 HTTP/JPEG 回退画面，WebRTC 视频仍编码原始帧；并且原始帧会立即覆盖异步返回的合成帧，导致骨骼偶发或完全不可见。
+2. Jetson 的 WebRTC worker 在建立 H.264 管线后可能因 `libnvmmlite_video.so` 的运行时符号未进入全局链接作用域而退出（现场依次观测到 `NvOsSleepMS`、`video_parser_flush`）。worker 退出后，前端自动回退 HTTP 轮询，表现为三路一起掉帧；关闭 hand overlay 不会重启已退出的 worker。
+
+### 做了什么
+
+- **清理废弃路径**：移除已跟踪的 Python `__pycache__/*.pyc`、旧 Images 页面及其前端分支、旧 Qt dashboard 脚本、STL 源模型/导出脚本和未使用的 Node 静态服务；`.gitignore` 统一忽略 Python 编译缓存。保留 `/images → /3d` 兼容跳转与 `/api/images/capabilities` 诊断 API，并同步 README、Docker/Compose 和部署检查项。
+- **骨骼帧进入 WebRTC**：`compose_hand_overlay_jpeg` 现在返回是否成功派发合成工作；有待合成的原始 JPEG 不再插入 WebRTC 队列。合成 worker 返回的 JPEG 同时更新 HTTP 回退帧和 WebRTC 队列，且显示层保留上一张合成帧直到下一张合成结果抵达，避免原始帧立即覆盖骨骼。
+- **降低 WebRTC 活跃时的无效 JPEG 工作**：对原始 NV12/GRAY8 相机，WebRTC 会话存在时 HTTP 回退 JPEG 从每帧编码改为每 0.5 秒刷新一次；WebRTC 仍直接接收原始相机数据。无会话时维持原有逐帧 HTTP 回退。
+- **补全 Jetson 多媒体预加载依赖**：启动 `webrtc_worker.py` 时预加载宿主机挂载的 `libnvos.so`、`libnvvideo.so`、`libnvparser.so`，使 nvv4l2 H.264 管线运行时需要的符号进入全局作用域，避免 worker 在管线真正开始后崩溃。
+
+### 怎么验证的
+
+- 清理后前端 `npm run build`、`node --check`、Python 编译检查、shell 语法检查与 `git diff --check` 通过。
+- 容器内状态接口确认三路源输入稳定为约 **20 / 20 / 30 FPS**（insight3_a / insight3_b / insight9_a）；这两路 20 FPS 是相机源上限，WebRTC 不能把它们提升为 30 FPS。
+- WebRTC worker 健康时，`webrtc_available: true`，8766 上可见三路已建立会话，日志确认三路分别启动硬件 H.264 管线（insight3 为 NV12，insight9 为 JPEG 输入）。
+- 使用 insight9_a 真实 HandEngine 数据验证：接口返回 21 个高置信关键点；抓取的真实帧可见 `hand_right 0.99` 标签、检测框与彩色 21 点骨骼。开启手势叠加后，worker 携带完整三库 `LD_PRELOAD` 并保持存活。
+
+### 已知事项
+
+- 如果已运行的前端在容器重启后耗尽其 WebRTC 自动重试次数，需要刷新页面重新建立会话；后端健康状态为 `true` 不等于浏览器会话已经重新连上。
+- hand overlay 仍采用 JPEG decode → 绘制 → JPEG encode，再由 WebRTC 解 JPEG → H.264 encode；这条双重编解码在检测到手时仍有优化空间。后续可考虑把叠加绘制移动到 H.264 前的同一媒体管线，避免中间 JPEG 往返。
+
+
 ## 2026-07-22（深夜五）· hand-overlay 骨架实际上从未画出来（两个独立 bug）；测试方法论教训
 
 **提交**：`5457c82`（main）· `scripts/hand_overlay.py`、`scripts/multi_camera_dashboard_web.py`
