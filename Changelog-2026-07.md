@@ -4,6 +4,28 @@
 
 ---
 
+## 2026-07-22（晚）· 手部标记球缩小一半，手部骨骼线改成加粗纯红色
+
+**提交**：`fc8e665`（main）· `web_dashboard/src/app.js`、`web_dashboard/src/*.html`
+
+### 为什么
+
+用户要求：3D 火柴人模式下代表手的球缩小一半，手部骨骼线加粗并统一改成红色（原来是按手指分色）。
+
+### 做了什么
+
+- `attachStickMarker` 里手部标记球（left_hand/right_hand）直径从 0.045 降到 0.0225（头部标记球 0.06 不变，用户只提到手）。
+- 手部骨骼线原来用 `BABYLON.MeshBuilder.CreateLineSystem`（GL_LINES 图元）画——WebGL 的 `gl.lineWidth` 在几乎所有桌面浏览器后端上都被钳制成 1px，不管代码里怎么设置都粗不起来。改成每根骨头一个 `CreateTube` 网格（真实 3D 几何体，半径 `HAND_RIG_RADIUS=0.004` 米），共用一个纯红色（`#ff0000`）无光照材质，不再按手指分色。更新时用 `CreateTube` 的 `instance` 参数复用已有网格（同一套按帧更新的性能模式，没有改成每帧重建）。
+
+### 怎么验证的
+
+- 因为这台设备当前没有真手入镜（HandEngine 侧 `hand_landmarks` 实测为 `None`），单纯截图看不出效果——写了 `~/workspaces/insight_capture_tests/publish_synthetic_hand_20260722.py`，以 100Hz 在 `insight3_a`（right_hand）上发布合成的 21 点关键点，跑赢真实 HandEngine 的 15Hz 空数组覆盖（见 [[handengine-and-skeleton-state]] 的测试经验）。
+- 不满足于截图肉眼判断，直接用 Playwright 读取 Babylon 场景对象做数值验证：
+  - `hand-rig-insight3_a-*` 网格材质 `diffuseColor`/`emissiveColor` 均为 `[1,0,0]`——确认纯红。
+  - 骨头网格包围盒最短边约 0.007m（对应 `radius=0.004` 的真实管状几何体直径），远大于原来约等于 0 的 GL 线宽——确认变粗且是真实厚度而非视觉错觉。
+  - `stick-marker-insight3_a` 包围盒直径 `[0.0225, 0.0225, 0.0225]`——确认球缩小到位。
+  - 顺带确认场景里只有这一套 21 根骨头网格、父节点正确挂在 `pose-insight3_a` 下，排除了重复渲染的疑虑（截图角度一度让人怀疑有两只手，实为同一只手掌心簇和指尖簇在这个相机角度下投影分离，不是 bug）。
+
 ## 2026-07-22（下午）· 去掉合成的胳膊骨骼线；修 3D 手部左右手闪烁/互换
 
 **提交**：`55e0adb`（main）· `scripts/hand_overlay.py`、`scripts/multi_camera_dashboard_web.py`、`web_dashboard/src/app.js`、`web_dashboard/src/*.html`
