@@ -4,6 +4,41 @@
 
 ---
 
+## 2026-07-22 · WebRTC 拆独立进程，消除 3D+三路视频同屏的 GIL 争抢；pose_publish_hz 配置化
+
+**提交**：`b72068d`（main）· `scripts/webrtc_worker.py`（新增）、`scripts/webrtc_stream.py`、`scripts/multi_camera_dashboard_web.py`、`web_dashboard/src/app.js`、`config/devices/*/cameras.json`
+
+### 为什么
+
+用户反馈：三路相机 + 3D 视图同屏时，即使已经在用 WebRTC，三路视频都只剩十几帧，怀疑是 GIL 被占满。
+
+### 做了什么
+
+- **先定位**：不经浏览器，纯后端复现（`~/workspaces/insight_capture_tests/test_gil_3d_video_20260722.py`）——单独开 3D 的 `/ws` 姿态广播、或单独开三路 `/ws/webrtc`，掉帧都很轻微；**只有两者同时活跃（对应真实的"三图+3D同屏"）三路才一起明显掉帧**。同时采样 `/proc/stat` 发现该场景下 6 核总占用只有 ~30%，没有一个核跑满——是 GIL 争抢的特征，不是算力不够。
+- **拆进程**：把 `webrtc_stream.py` 的 GStreamer/webrtcbin session 管理整体挪到新的独立进程 `scripts/webrtc_worker.py`（`subprocess.Popen` 启动，不用 `multiprocessing.Process`/fork，避免 fork 一个已经多线程+已初始化 GStreamer 状态的进程）。主进程与 worker 用 `multiprocessing.connection`（`AF_UNIX` + `authkey` 鉴权）做双向 IPC：主进程→worker 发已解析好的帧字节，worker→主进程回传每路相机"有没有人在看"的会话状态——**帧的构造/发送必须先查这个状态，没人看直接跳过**，不然会把现在"没人看=零成本"的特性废掉。worker 挂掉不影响主进程：`PR_SET_PDEATHSIG` 保证父进程以任何方式退出 worker 都会跟着退出，主进程侧则通过定时探测 worker 的 `/healthz` 来决定要不要告诉前端"WebRTC 可用"，worker 没起来/挂了就自动报不可用，前端照旧退回轮询。前端相应地把 WebRtc 信令连接换成打 worker 自己的端口（`camera.webrtc_port`，从相机状态 JSON 里带过来）。
+- **顺带**：`pose_publish_hz` 从写死的 15 改成可以在 `dashboard.trajectory.pose_publish_hz`（`config/devices/<device>/cameras.json`）里配置，三个 device profile 都设成了 50（用户要求）。
+
+### 怎么验证的
+
+- **原问题确认修复**（都在 `pose_publish_hz=15` 这个此前验证过的良好状态下测的，隔离拆进程本身的效果）：
+
+  | camera | 拆前 baseline | 拆前 ws+webrtc 同开 | 拆后 baseline | 拆后 webrtc 单开 | 拆后 ws 单开 |
+  |---|---|---|---|---|---|
+  | insight3_a | 19.8 | 17.6 | 20.0 | 20.0 | 19.7 |
+  | insight3_b | 19.9 | 17.3 | 20.1 | 20.0 | 19.6 |
+  | insight9_a | 24.2 | 17.3 | 29.6 | 29.3 | 27.2 |
+
+  拆进程后 webrtc 单开幅本几乎不掉帧（跟 baseline 几乎一样），说明 GStreamer session 管理已经不再挤占主进程的 GIL。
+- **崩溃隔离**（意外验证，不是刻意设计的用例）：测试过程中 worker 进程真的崩溃了一次（原生库 `libnvmmlite_video.so` 缺符号 `video_parser_flush`，发生在同时关闭多路 pipeline 的时候）——主进程完全没受影响，相机继续以满帧率（19.9/20.0/29.9）出帧，`/api/cameras` 的 `webrtc_available` 在下一个 5s 探测周期内正确翻成 `false`，前端会自动退回轮询。
+- **零成本门控**：多次测试里"没人连 `/ws/webrtc`"的 baseline 轮次，帧率始终维持在相机原生速率，没有观察到任何因为门控逻辑本身引入的开销。
+
+### 已知问题 / 待办
+
+- **`libnvmmlite_video.so` 原生崩溃是预先存在的问题，这次只是把它的影响范围从"整个后端"缩小到"WebRTC 功能"，没有修复它本身**——发生在多路 pipeline 同时 teardown 时，触碰到的代码（GStreamer pipeline 构建/析构）这次完全没改动，很可能和 wiki 里之前记录的"WebRTC 联调期间两次不明原因重启"是同一个根因。worker 目前没有自动重启逻辑（挂了要手动 `docker restart` 或手动重新拉起），是有意保持简单的取舍，不是遗漏。
+- **`pose_publish_hz` 改成 50 之后，只要 3D 页面打开（`/ws` 有客户端），会比之前 15 目标值掉更多相机帧**——实测同样"只开 `/ws`"这一个条件下，15 目标值时是 19.7/19.6/27.2，50 目标值时掉到只剩 15.2/15.3/15.1，均匀地砸在三路相机上，跟本次 WebRTC 拆进程无关。原因：广播 loop 每 tick 的实际构建+序列化耗时（300 点轨迹 ×3 pose 取整+JSON）本来就到不了 50Hz（实测封顶在 ~13-15Hz),但把目标从 15 提到 50 之后循环里留给 sleep 的余量被压没了,变成几乎连轴转，白白多吃 GIL 时间却没换来更高的实际广播频率。如果要真正受益于更高的 pose 刷新率，需要先优化 `build_pose_payload`/`_build_pose_broadcast_json` 本身的开销（更小的 trace payload、增量更新而非每 tick 全量重发），否则现在这个配置是"3D 打开时多付出相机帧率，但 3D 轨迹本身刷新率并没有真正提高"。
+- 本次会话没有用真实 Firefox kiosk 复验三路视频+3D 同屏画面（只在纯后端层面复现和验证了修复），下次接触这块代码前建议先跑一遍。
+- 诊断用的 `SIGUSR1` 活体全线程 dump hook（`multi_camera_dashboard_web.py` 里 `faulthandler.register`）保留下来了，对以后排查这类问题应该还有用。
+
 ## 2026-07-15 · 3D 手部骨架防闪烁（track 生命周期）+ Spatial 视图渲染降负
 
 **提交**：`f9ddf62`（main）· `scripts/hand_overlay.py`、`web_dashboard/src/app.js`、`web_dashboard/src/*.html`
