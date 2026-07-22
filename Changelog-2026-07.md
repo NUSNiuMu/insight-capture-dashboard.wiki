@@ -4,6 +4,35 @@
 
 ---
 
+## 2026-07-22（下午）· 去掉合成的胳膊骨骼线；修 3D 手部左右手闪烁/互换
+
+**提交**：`55e0adb`（main）· `scripts/hand_overlay.py`、`scripts/multi_camera_dashboard_web.py`、`web_dashboard/src/app.js`、`web_dashboard/src/*.html`
+
+### 为什么
+
+用户反馈两个独立问题：
+1. 火柴人模式下 3D 界面里"肩→肘→腕"那两条线（本来想模拟胳膊骨骼）跟真实动作根本对不上，要求去掉。
+2. 双手同时出现在画面里时，3D 手部骨架会翻转闪烁；不确定是不是左右手互相认错了。
+
+### 做了什么
+
+- **去掉合成胳膊骨骼线**：`solve_arm_ik`（`scripts/multi_camera_dashboard_web.py`，两骨 IK，从头部姿态锚定的固定肩宽/大臂/小臂长度反推肘部位置）本来就是纯人体比例假设、不是真实追踪数据（代码注释原话是"plausible, not accurate"），删掉这个函数和相关常量，WS payload 不再带 `shoulder_position`/`elbow_position`；前端 `updateArmRig()` 及其调用、`armRigs` Map 一并删除。
+- **3D 手部左右手闪烁根因**：定位在 HandEngine 的 `hand_index` 不是持续性 track——双手同时出现时两只手的下标可能帧间互换；同时它自己的 `hand_left`/`hand_right` 分类在置信度接近 0.5 时基本是瞎猜（对应已知的上游问题 google/mediapipe#3047 单手判别不稳、#3902 双手被判成同一标签）。原来的实现完全信任这个逐帧标签（`smooth_hand_label` 按 `(camera, hand_index)` 做多数票平滑，再加 `roles_hit` 去重喂 3D track），下标一互换平滑窗口就会被另一只手的投票污染，迟早翻转；两手标签撞车时去重逻辑还会直接丢帧,导致骨架跳到另一只手的位置。
+  - 改成位置就近关联为主、分类器为辅：新增 `_assign_hand_roles`，每帧检测到的手先按手腕/bbox 位置去匹配"这个 role（left_hand/right_hand）上一次出现的位置"（`HAND_POSITION_JUMP_FACTOR=6` 倍手掌尺寸内算同一只手），位置连续就沿用原 role，不管这帧的 class_id 说了什么；只有全新出现、附近没有已知位置的手才用平滑后的分类器标签去认领空着的 role。
+  - class_id 投票也加了置信度门槛 `HAND_LABEL_MIN_CONFIDENCE=0.6`，score 太接近 0.5 的帧直接不计入投票窗口。
+
+### 怎么验证的
+
+- WS payload 实测：开关 stick-figure 模式，确认 `shoulder_position`/`elbow_position` 已从 payload 消失，`hand_landmarks` 字段仍正常。
+- Playwright 无头加载 `/3d`（开 stick-figure 模式）无 console 报错，截图确认场景只剩手部关键点骨架（21 点 MediaPipe 连线）和角色圆点，肩肘线已不在。
+- 新增单元测试 `~/workspaces/insight_capture_tests/test_hand_role_assignment_20260722.py`，直接调 `_assign_hand_roles`（不需要 ROS）：模拟双手同时出现且 `hand_index`+`class_id` 同时互换的场景，确认 role 分配跟着物理位置走不翻转；另覆盖低置信度单手不硬吃、track 死亡后按标签重新认领两个边界情况。三项全过。
+- 网上搜索确认了诊断方向（非本仓库自证）：google/mediapipe#3047（单手判别近 0.5 边界不稳定）、#3902（双手同时判成同一标签）、#4785（一般性误判报告），见对话记录。
+
+### 已知问题 / 待办
+
+- **本次未用真实双手同时入镜的画面验证**——只做到了合成场景单元测试和无头页面加载检查。上一次这条 pipeline 的 chirality 问题就是靠用户拿真手测试才最终确认过，这次同样需要真人测试确认闪烁是否真的消失，尤其是两只手距离很近、可能超出 `HAND_POSITION_JUMP_FACTOR` 阈值的场景。
+- `HAND_CLASS_TO_ROLE` 那个 `hand_left`→`left_hand` 的映射方向本身仍然"未针对真实数据验证过"（代码注释原话），如果真人测试发现左右手整体性反了（不是闪烁，是稳定地反），去 `scripts/hand_overlay.py` 里翻这个映射，而不是本次改的位置关联逻辑。
+
 ## 2026-07-22 · WebRTC 拆独立进程，消除 3D+三路视频同屏的 GIL 争抢；pose_publish_hz 配置化
 
 **提交**：`b72068d`（main，功能本体）、`8833c68`（main，`app.js` 缓存版本号补丁，见下）· `scripts/webrtc_worker.py`（新增）、`scripts/webrtc_stream.py`、`scripts/multi_camera_dashboard_web.py`、`web_dashboard/src/app.js`、`config/devices/*/cameras.json`
