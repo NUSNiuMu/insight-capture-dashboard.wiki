@@ -4,6 +4,29 @@
 
 ---
 
+## 2026-07-22（深夜三）· 3D 手部左右手改成"先出现的绑 insight3_a"，不再依赖 class_id
+
+**提交**：`f9649ed`（main）· `scripts/hand_overlay.py`
+
+### 为什么
+
+用户提议：与其继续跟 HandEngine 不可靠的 `class_id`（左右手判别）纠缠，不如直接约定"第一只检测到的手绑定 insight3_a，第二只绑定 insight3_b"，绑定之后就不再改变——不追求"绝对左右手正确"，只追求"稳定不闪烁"。
+
+### 做了什么
+
+- `_assign_hand_roles`（`scripts/hand_overlay.py`）的第三阶段（一只手完全没有历史位置可参考时的"冷启动"分配——刚开始追踪、或双手同时首次出现）原来是查 `class_id`（`HAND_CLASS_TO_ROLE`），现在改成固定的到达顺序：新增 `HAND_ROLE_SEED_ORDER = ("right_hand", "left_hand")`，谁的 `hand_index` 小就先分给 `right_hand`（对应 insight3_a），剩下那只归 `left_hand`（insight3_b）。完全不看 `class_id` 了。
+- 第一、二阶段（粘滞 + 宽范围位置关联，7 月 22 日之前两次修复加的）不变——一旦冷启动分配完，后续全靠位置连续性钉住,不会因为 `class_id` 反复无常又跳回去。
+- `class_id` 的平滑投票逻辑（`smooth_hand_label`）本身没删，2D 图像叠加层的文字标注还在用它（纯展示,不影响 3D）。
+
+### 怎么验证的
+
+- 单元测试整体重写（`~/workspaces/insight_capture_tests/test_hand_role_assignment_20260722.py`）：新增 `test_fresh_seed_uses_hand_index_order_not_label`（故意给两只手都打错误 label，确认按 `hand_index` 顺序分配，不看 label）；其余测试相应改成不再断言"具体是哪个 role"，只断言"分到哪个 role 之后就不再变"（因为新逻辑下具体分到 left 还是 right 本来就是按到达顺序,不是按真实解剖学左右）。5 个测试全过。
+- 用真实双手同时入镜的实时数据跑了 25 秒/751 帧：只在最开始的第 4-6 帧各出现一次切换（属于追踪刚启动、两个 role 的锚点还没建立完成时的正常冷启动过程），之后连续 745 帧（约 24 秒）零切换。
+
+### 已知问题 / 待办
+
+- 现在故意不追求"这只手真的是解剖学左手/右手"，只保证"绑定后不换"——如果客户后续反馈"每次戴上设备，虚拟形象的左右手总是反的"（稳定地反,不是闪烁），那是 `HAND_ROLE_SEED_ORDER` 元组顺序的问题（谁先出现该绑哪只手），把元组顺序调换即可，不需要动位置关联逻辑本身。
+
 ## 2026-07-22（深夜二）· 3D 手部骨骼方向绕竖直轴转 90 度对齐 insight3 相机前向
 
 **提交**：`0bbfa5e`（main）· `web_dashboard/src/app.js`
