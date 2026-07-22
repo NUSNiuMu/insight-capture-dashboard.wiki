@@ -4,6 +4,36 @@
 
 ---
 
+## 2026-07-22（深夜五）· hand-overlay 骨架实际上从未画出来（两个独立 bug）；测试方法论教训
+
+**提交**：`5457c82`（main）· `scripts/hand_overlay.py`、`scripts/multi_camera_dashboard_web.py`
+
+### 为什么
+
+上一条（深夜四）修完 fps 掉帧问题后，用户反馈"没开也掉帧，开启后也识别不到手势"，并明确要求"测试要基于前端做，不是无头检测"。按这个要求换用真实 kiosk Firefox（`open_web_3d_right.sh`，真实 GPU、真实 DISPLAY，而非容器里无 GPU 加速的 headless Chromium——之前一版无头 Chromium 测试量出 0.7fps，后来证实是 headless 环境本身的假象，用真实 kiosk 复测三路都是 18-27fps 正常）复测，发现：
+
+1. **"没开也掉帧"** 实际是 `webrtc_worker.py` 崩溃了（已知的 `libnvmmlite_video.so` teardown 崩溃，7/22 早些时候就记录过），大概率是当天调试过程中反复 `docker compose down/restart` 撞上的——三路 pipeline 同时关闭是已知触发条件。崩溃后 `webrtc_available` 变 `false`，前端退回较慢的 HTTP 轮询兜底，看着像掉帧。重启容器恢复，纯基础设施问题，不是代码 bug。
+2. **"开启后识别不到手势"** 是真 bug，而且是两个：detection 数据本身是好的（HandEngine 用真手测，score 0.8-0.99，21 个关键点都在），但骨架从来没有画出来过。
+
+### 做了什么
+
+定位到 `compose_hand_overlay_jpeg`/`_apply_composited_hand_overlay`（深夜四那次引入的异步 dispatch 路径）里两个独立的 bug，两个都会让合成结果 100% 被丢弃：
+
+- **版本号精确匹配**：`_apply_composited_hand_overlay` 原来要求 worker 传回的 `version` 和 `camera_frame_versions` 当前值完全相等才应用。但合成走两次进程跳转 + 一次 GStreamer 硬件编解码，往返延迟常规性地超过一个相机帧周期（30fps 下 ~33ms），等结果回来时版本号几乎总是已经往前走了——于是每一次合成结果都被判定"过期"丢弃，且这个丢弃是静默的，表现就是"骨架永远不出现"。改成"只要不比已经应用过的最新版本旧就应用"（新增 `_hand_overlay_last_applied` 单调计数器），不再要求精确匹配；served 帧沿用当前的 `stamp_ns`/`version`，只换像素字节。
+- **同步窗口比较了两个不可比的时钟**：`compose_hand_overlay_jpeg` 原来直接拿图像帧自己的 `header.stamp` 减 `hand_keypoints` 消息的 `header.stamp`，要求 |gap| < 120ms 才画。加了临时 debug print 实测（真手在镜头前）发现这个 gap **稳定在 ~430-500ms**（不是抖动，是稳定偏移）——说明 HandEngine 是按自己的时钟盖戳，不是转发图像驱动的时间戳，两个 stamp 根本不在同一个零点上，导致这条同步检查把每一帧都拒绝了，骨架从来没有机会画出来。改成拿 `hand_keypoints` 快照的**本地接收时刻**（`received_monotonic`，和 `HAND_DATA_TIMEOUT_SEC` 那条陈旧检查用的是同一个时钟基准）跟"现在"比，彻底绕开两个消息各自时间戳不可比的问题。`MAX_SYNC_NS`（纳秒，比较两个 stamp）改名 `MAX_SYNC_SEC`（秒，比较接收时刻与现在），`compose_hand_overlay_jpeg` 不再需要 `image_stamp_ns` 参数。
+
+这两个 bug 都是"深夜四"引入 dispatch 路径时才可能触发的新问题（原来同步实现里合成是原地做的，不存在"等结果"这个环节，版本号问题无从谈起；同步窗口比较逻辑本身没变，但没人在真实设备上拿真手测试过，所以一直没暴露）。
+
+### 怎么验证的
+
+- 更新单测 `test_hand_overlay_sync_window_20260710.py`：不再用两个 stamp 构造 gap，改成直接操纵快照的 `received_monotonic` 模拟"接收了多久"，验证 4 个边界场景（刚收到/窗口内/窗口外/超过 2s 陈旧）行为不变。
+- **真实设备 + 真实 kiosk 复测**（这次严格照用户要求，不用无头检测）：`docker exec -d ... open_web_3d_right.sh` 拉起真实 Firefox kiosk（真实 GPU、真实 DISPLAY），用户本人的手持续举在 insight9_a 镜头前，`gnome-screenshot` 截真实屏幕 + 直接拉取 `/api/cameras/insight9_a/frame` 逐帧检查：修复前两个 bug 都在时，多次截图/拉帧骨架从未出现；修完后骨架正确画出（按手指分色的骨骼线、关节白点、`hand_right 0.85` 标签+置信度），且三路 fps 保持 18.7/18.1/24.1（原生 ~20/20/30），叠加层持续合成也没有再掉回 5fps。
+
+### 教训
+
+- **测试方法论**：无头 Chromium 在没有真实 GPU 加速时会把 WebGL/视频渲染压力全甩给软件渲染的主线程，量出来的"客户端观测 fps"可能是测试环境的假象而非真实体验——这次的 0.7fps 就是这么来的。以后凡是涉及"用户眼睛看到什么/前端实际帧率"这类问题，优先用真实 kiosk（`open_web_3d_right.sh`，真实 GPU + 真实 DISPLAY）或至少非 headless 复测，不要只信无头浏览器或纯后端 API 数字。
+- 异步化任何"合成/处理后再回填"的路径时，版本号/时间戳比较默认用"精确匹配"几乎总是错的——只要涉及跨进程往返，就必须假设"回来的时候已经不是最新的了"，用单调递增的"不倒退"判断代替精确匹配。
+
 ## 2026-07-22（深夜四）· hand-overlay JPEG 合成拆独立进程，消除"检测到手就掉到 5fps"
 
 **提交**：`9e8047c`（main）· `scripts/hand_overlay_worker.py`（新增）、`scripts/hand_overlay.py`、`scripts/multi_camera_dashboard_web.py`
