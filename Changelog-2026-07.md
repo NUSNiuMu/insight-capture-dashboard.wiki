@@ -6,7 +6,9 @@
 
 ## 2026-07-22 · WebRTC 拆独立进程，消除 3D+三路视频同屏的 GIL 争抢；pose_publish_hz 配置化
 
-**提交**：`b72068d`（main）· `scripts/webrtc_worker.py`（新增）、`scripts/webrtc_stream.py`、`scripts/multi_camera_dashboard_web.py`、`web_dashboard/src/app.js`、`config/devices/*/cameras.json`
+**提交**：`b72068d`（main，功能本体）、`8833c68`（main，`app.js` 缓存版本号补丁，见下）· `scripts/webrtc_worker.py`（新增）、`scripts/webrtc_stream.py`、`scripts/multi_camera_dashboard_web.py`、`web_dashboard/src/app.js`、`config/devices/*/cameras.json`
+
+**踩坑记录**：`b72068d` 改了 `app.js` 但漏改了 6 个页面 `<script src="app.js?v=...">` 的缓存版本号（停留在 2026-07-15 那次改动留下的值）——已经打开过页面、浏览器缓存过这个确切 URL 的 kiosk 不会去重新拉取新版 `app.js`，会继续拿旧版本连已经被这次改动移除的主进程 `/ws/webrtc` 路由，表现就是"部署了但没有任何变化"。本次会话验证时全程用无缓存的 Playwright headless 实例，没有复现出这个问题，是用户实际打开页面反馈"没有改善"才发现的——之后这类改动要记得检查缓存版本号是不是也一起改了，或者干脆用构建产物 hash 代替手写版本号。已在 `8833c68` 里补上（`?v=20260722-webrtc-split`）并重新 build。
 
 ### 为什么
 
