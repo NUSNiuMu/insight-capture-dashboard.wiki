@@ -4,6 +4,39 @@
 
 ---
 
+## 2026-07-22（深夜四）· hand-overlay JPEG 合成拆独立进程，消除"检测到手就掉到 5fps"
+
+**提交**：`9e8047c`（main）· `scripts/hand_overlay_worker.py`（新增）、`scripts/hand_overlay.py`、`scripts/multi_camera_dashboard_web.py`
+
+### 为什么
+
+用户反馈：Settings 里打开 hand landmark overlay 后，只要 insight9_a 检测到手，三路图像流和 3D 视图就一起掉到 5fps；但用户自己单独跑 `hand.py`（PC 侧参考工具）能到 30Hz，三路+3D+hand.py 分开跑合计也能到 20fps 左右——只有走 dashboard 前端才崩。
+
+诊断：和当天早些时候（见本文件 2026-07-22 · WebRTC 拆独立进程 一条）已经修过的 WebRTC GIL 争抢是同一个病灶，只是没拆干净。`multi_camera_dashboard_web.py` 是单进程多线程架构，rclpy 回调、各相机 JPEG worker 线程、3D pose 广播 loop 共享一个 GIL。`hand_overlay.py` 的 `compose_hand_overlay_jpeg` 走 `hw_jpeg.py` 里同一套 GStreamer appsrc→nvjpegdec/nvjpegenc→appsink pipeline（`push-buffer`/`try-pull-sample` 会占住 GIL），但这条路径**只在检测到手时才真正执行**（没手时在碰 hw_jpeg 之前就直接 `return None` 了）——精确对应"只有检测到手才掉帧"的现象，WebRTC 那次拆分时没有顺带把这条路径也挪出去。
+
+### 做了什么
+
+- 新增独立进程 `scripts/hand_overlay_worker.py`：专门做 JPEG decode→画骨架（复用 `hand_overlay.draw_hands_on_frame`）→re-encode，用 `HwJpegCodec`（复用 `hw_jpeg.py`，硬件不可用时自动退化到 cv2 软件路径）。结构照抄 `webrtc_worker.py`（`subprocess.Popen` 启动、`PR_SET_PDEATHSIG` 保证父进程死它必死、`AF_UNIX` + `authkey` 鉴权、断线自动重连），但不需要 HTTP server（它只跟主进程通信，不直接面向浏览器）。Worker 内部按相机分发到独立 composite 线程（单槽位"只留最新"模式，照抄 `_pending_frames`/`_frame_worker_loop`），避免将来多个 hand 相机互相排队。
+- `hand_overlay.py` 的 `compose_hand_overlay_jpeg` 改为只做廉价 gating（payload 查找、stale 检查、`MAX_SYNC_NS` 同步窗口检查——这些本来就很便宜，继续留在主进程，保持"没手=零成本"），真正的合成工作 fire-and-forget 派发给 worker，永远返回 `None`。
+- `multi_camera_dashboard_web.py` 加对应 IPC 编排：`_dispatch_hand_overlay`/`_hand_overlay_ipc_loop`/`_apply_composited_hand_overlay`。合成结果异步到达后补丁进 `latest_camera_frames`，用版本号（`camera_frame_versions`）校验——只有没有更新的帧插进来才应用，避免异步结果把已经前进的帧版本"拨回旧的"；worker 挂了/收到畸形消息也不会拖垮主进程，画面只是那一帧没叠加骨架（和今天"没检测到手"时的表现一样，不崩溃）。
+
+### 怎么验证的
+
+- **单测**：更新了旧的 `test_hand_overlay_sync_window_20260710.py`（原来断言 `compose_hand_overlay_jpeg` 返回值，现在改断言是否触发了 `_dispatch_hand_overlay`——gating 逻辑本身没变，4 个场景全过）；新增 `test_hand_overlay_worker_ipc_20260722.py`，脱离整个 ROS 后端单独起 `hand_overlay_worker.py` 子进程验证 IPC round trip：真实合成（NVJPEG 硬件路径实际跑通，返回的 JPEG 能正常解码、尺寸不变、像素非零）+ 畸形消息不会打死 worker。
+- **真实容器负载复现**（因为设备侧 HandEngine 现在没在跑，没有真手可用）：写了 `fake_handengine_publisher_20260722.py`，订阅 insight9_a 真实图像流蹭 header.stamp，每帧同步发布一组 21 点假 `hand`/`hand_keypoints` Detection2DArray（比真实场景更狠——每帧都有"手"，不是偶尔检测到），在真实 docker 容器里跑：
+
+  | 场景 | insight3_a | insight3_b | insight9_a |
+  |---|---|---|---|
+  | 改前基线（无手） | 20.0 | 20.0 | 30.0 |
+  | 开 hand overlay + 每帧持续"检测到手" 15s | 20.0-20.2 | 19.9-20.1 | 29.9-30.2 |
+
+  三路帧率全程没有下降（旧代码这个场景应该掉到 ~5fps）。同时确认 `outputs/hand_overlay_worker.log` 里 worker 正常拉起、IPC 连上；主进程 perf 日志（`_log_perf_summary`）里 `hand_overlay_draw*` 两条 trace 已经从主进程完全消失，只剩廉价的 `hand_parse:insight9_a`（~0.2-0.3%）。
+
+### 已知问题 / 待办
+
+- 没有用真手验证过骨架的最终视觉效果（叠加位置、颜色是否符合预期）——上面的负载测试用假关键点数据只验证了"不掉帧、合成流程跑通、JPEG 有效"，真实 HandEngine 跑起来后建议用户用真手过一遍确认画面正常。
+- worker 崩溃后没有自动重启逻辑（和 `webrtc_worker.py` 一样的取舍，保持简单）——挂了需要重启主进程容器才能恢复合成，期间画面会一直是没叠加骨架的原始帧（不影响图像流本身）。
+
 ## 2026-07-22（深夜三）· 3D 手部左右手改成"先出现的绑 insight3_a"，不再依赖 class_id
 
 **提交**：`f9649ed`（main）· `scripts/hand_overlay.py`
