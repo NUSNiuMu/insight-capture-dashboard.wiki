@@ -4,6 +4,38 @@
 
 ---
 
+## 2026-07-23 · 录制队列与完整性审计加固；规避 rclpy QoS waitable 崩溃；调整轨迹评分基线
+
+**提交**：`3cd9896`、`cf13dd2`、`c989d52`、`8f62c6a`、`e7c0438`、`6d0e85c`、`f5ffc29`、`eefebe2`、`0462e31`（main）· 录制、校验、前端状态展示与轨迹评分相关文件
+
+### 为什么
+
+- 图像再交给独立 `ros2 bag record` 订阅会新增 DDS reader，与 dashboard 预览/WebRTC 竞争并显著降低采集帧率；改成进程内接收后，SQLite/writeback 瞬时停顿又可能灌满原来的 128 深度队列。
+- 只审计已进入 callback 的 header 序列无法发现 writer 队列拒绝的帧；停止录制后的快速校验也不应依赖 metadata 时长估算。
+- Jetson + Fast DDS + ROS Humble 现场曾在录制进程退出时，于 rclpy 默认 incompatible-QoS event waitable 枚举路径发生段错误。
+- 轨迹评分原基线对当前设备协方差分布偏严，需要把典型本机样本的基准分从 80 调整到 88。
+
+### 做了什么
+
+- 图像沿用 dashboard 的现有订阅，序列化放在线程、rosbag2/SQLite 写入放到独立进程；录制期间优先保采集，并降低 WebRTC 录制预览投递频率。
+- 图像 writer 两级队列统一从 128 增至 512，关闭排空超时增至 60 秒；新增总计及按 topic 的 writer drop 计数，并合并进 live header audit，使队列丢帧会直接令对应 topic 和整次审计失败。
+- 使用图像 header timestamp 加固定 offset 映射到 recorder timeline，持续审计帧间隔；`check_bag.py --fast` 改用 SQLite `COUNT/MIN/MAX(timestamp)`，并对 `/tf_static` 与无 nominal rate topic 使用符合其语义的判定。
+- 所有 dashboard ROS 订阅关闭未使用的 rclpy 默认 QoS event callbacks，避免把相关 waitable 加入 executor；正常数据回调和显式 QoS profile 不变。
+- 轨迹评分 logistic 校准中心从 `-3.8212` 调整为 `-3.61310`，典型本机中位样本的 base score 从 80 调整到 88。
+
+### 怎么验证的
+
+- `node web_dashboard/build.js` 与 `git diff --check` 通过，构建后没有产生额外前端差异。
+- 容器加载 ROS Humble 环境后，录制相关模块、QoS event 配置和轨迹评分模块均可导入；确认 `SubscriptionEventCallbacks(use_default_callbacks=False)` 与新校准常量生效。
+- 用新 `InProcessBagWriter` 在容器临时目录实际写入 4 条 ROS 消息，成功生成 SQLite rosbag、零队列丢弃并正常排空关闭。
+- 实时 `/api/cameras` 返回三路约 **20.04 / 19.96 / 30.04 FPS**，且 `webrtc_available: true`；无头 Chromium 加载 `/recording` 成功且无 console/page error。
+
+### 已知事项
+
+- 本次发布前没有打断现场采集去跑完整长时录制压力测试；512 深度来自已观测的 writeback stall 与机器内存余量，后续仍应结合长时录制的 writer drop 审计继续观察。
+- 容器内无头 Chromium 不提供可用 WebGL，`/3d` 会报 `WebGL not supported`；本次以前端构建、录制页面和实时 API 完成发布前检查。
+
+
 ## 2026-07-22（深夜六）· 清理旧 dashboard 路径；WebRTC/hand-overlay 运行链路加固
 
 **提交**：`5758b45`、`e3c6838`、`27e1111`、`7edd0bb`（main）· `scripts/multi_camera_dashboard_web.py`、`scripts/hand_overlay.py`、`web_dashboard/`、部署与文档文件
