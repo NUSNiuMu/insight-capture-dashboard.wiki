@@ -4,6 +4,29 @@
 
 ---
 
+## 2026-07-24 · 恢复已验证的 RTAB-Map 特征默认值
+
+**提交**：`d183cbd`（`feature/markerless-alignment-phase1`）
+
+### 为什么
+
+- 最初成功的 RTAB-Map 使用 0.23.7 默认的 GFTT/ORB、500 特征、FLANN
+  KD-tree 和 1 Hz；phase23 后来改成纯 ORB、1500 特征、brute-force 和 2 Hz，
+  现场出现 53%–89% stereo correspondence reject。
+
+### 做了什么
+
+- mapper 恢复并显式锁定旧默认组合；source timestamp、VIO TF、数据库和
+  MapData/localizer 架构保持不变。
+
+### 怎么验证的
+
+- 15 项 markerless 测试通过。
+- 同一相机、同一场景 A/B 中，恢复配置后 stereo reject 警告为 0；12 秒
+  MapData 审计连续新增 12 个节点，累计 6,951 个描述子和 3D 点，解码错误为
+  0。结果保存在
+  `~/workspaces/insight_capture_tests/markerless_legacy_defaults_20260724/`。
+
 ## 2026-07-24 · 恢复无标记建图采集时间同步
 
 **提交**：`c736c85`（`feature/markerless-alignment-phase1`）
