@@ -4,6 +4,27 @@
 
 ---
 
+## 2026-07-24 · Dashboard 全栈结构拆分与注释收敛
+
+**提交**：`469d0ed` 至 `364ed47`（main）
+
+### 为什么
+
+- 后端主进程、后处理、在线对齐和前端共享脚本职责过多，修改局部功能容易影响无关路径。
+- 重构后仍保留了大量历史说明和调试过程，降低了代码可读性。
+
+### 做了什么
+
+- 将运行时拆为 `dashboard_runtime/`，HTTP/WS 拆为 `dashboard_web/`，后处理拆为 `post_processing_core/`，在线对齐拆为 `alignment/`；原入口保留为兼容 facade。
+- 前端拆为页面入口及 `shared/`、`camera/`、`spatial/` 模块，并继续提交构建后的 `dist/`。
+- 精简 47 个文件中的长注释与 docstring，只保留性能、并发、录制和回放等关键约束。
+
+### 怎么验证的
+
+- Python 去除 docstring 后与重构前 AST 一致；Shell 与 JavaScript 语法检查通过，前端重新构建成功。
+- 完整 API、WebSocket 与 Chromium 回归通过；六个页面无相关 console/page error，三路摄像头与 WebRTC 均正常。
+- 真实录制验证图像为 20/20/30 Hz、writer 零丢弃，快速完整性检查通过。
+
 ## 2026-07-23 · 录制队列与完整性审计加固；规避 rclpy QoS waitable 崩溃；调整轨迹评分基线
 
 **提交**：`3cd9896`、`cf13dd2`、`c989d52`、`8f62c6a`、`e7c0438`、`6d0e85c`、`f5ffc29`、`eefebe2`、`0462e31`（main）· 录制、校验、前端状态展示与轨迹评分相关文件
