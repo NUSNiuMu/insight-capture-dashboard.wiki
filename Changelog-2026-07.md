@@ -4,6 +4,31 @@
 
 ---
 
+## 2026-07-24 · 修复无标记地图与轨迹在 RViz 中不可见
+
+**提交**：`7666320`（`feature/markerless-alignment-phase1`）
+
+### 为什么
+
+- RTAB-Map 已发布带点的 `cloud_map`，但 RViz 以 Volatile 订阅 Transient
+  Local 地图，晚启动时看不到缓存消息。
+- phase23 从未启动轨迹发布器，RViz 中也没有 Path 显示；此外
+  `map->odom` 和 `odom->camera` 使用不同时间域，TF2 不能直接拼接整条链。
+
+### 做了什么
+
+- RViz 的 cloud_map durability 改为 Transient Local。
+- 新增 20 Hz、最多 1,000 点的 map-frame 轨迹节点，分别读取并数值组合两段
+  最新 TF；启动时自动发布 Insight9 Path，Insight3 首次成功定位后开始发布。
+- phase23 launch 自动启动轨迹节点，RViz 增加两路 Path 显示。
+
+### 怎么验证的
+
+- 17 项 markerless 测试和 Python 编译通过。
+- 真实 phase23 中 cloud_map 为 `frame_id=map`、616 点；Insight9 Path 为
+  `frame_id=map`、529 个 poses。验证进程已通过 SIGINT 全部停止，日志保存在
+  `~/workspaces/insight_capture_tests/markerless_visualization_20260724/`。
+
 ## 2026-07-24 · 恢复已验证的 RTAB-Map 特征默认值
 
 **提交**：`d183cbd`（`feature/markerless-alignment-phase1`）
