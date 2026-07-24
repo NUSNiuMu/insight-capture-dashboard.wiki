@@ -6,7 +6,7 @@
 
 ## 2026-07-24 · Jetson 浏览器硬件解码 PoC
 
-**提交**：`b311eb8`、`72116cd`（`codex/jetson-hwdecode-poc`）
+**提交**：`b311eb8`、`72116cd`、`46b72de`（`codex/jetson-hwdecode-poc`）
 
 ### 为什么
 
@@ -20,6 +20,8 @@
 - WebKitGTK 2.50.4 需显式注册 NVIDIA EGL vendor 才能启动；Jammy 发行构建即使打开运行时 WebRTC 设置也没有 `RTCPeerConnection`，源码和构建配置确认其未启用实验性的 `ENABLE_WEB_RTC`。
 - 本地 H.264 测试中 WebKit 确实选择 `nvv4l2decoder` 并打开 NVDEC，但其 `memory:NVMM` 输出被 WebKit sink 以 `caps=EMPTY` 拒绝；允许回退时实际使用 `openh264dec`，禁用回退后播放按预期失败。
 - 新增可复现的 WebKitGTK 配置脚本，保留 JIT、Skia、WebGL 和 GStreamer-GL，只构建 GTK3 MiniBrowser；在 Jetson 当前 GStreamer 1.20 + OpenSSL 3 环境中已确认 `ENABLE_WEB_RTC`、`USE_GSTREAMER_WEBRTC`、`USE_GSTREAMER_GL` 均成功启用。
+- 新增 NVMM 只读探针：经 VIC 转为 pitch-linear NVMM 后，确认 `NvBufSurface.bufferDesc` 是有效 DMA-BUF FD；补齐双平面 NV12 的 offset/stride 后可直接交给 `glupload`，不需要复制像素。
+- WebKit PoC 启动器固定使用 NVIDIA EGL/GLES。默认 GLX 路径虽产生 GLMemory，但实际选择 `Raw Data` CPU upload；EGL 路径则明确选择 `DirectDmabufExternal`。
 
 ### 怎么验证的
 
@@ -27,7 +29,8 @@
 - GStreamer 日志确认 `nvv4l2decoder` 打开 `/dev/v4l2-nvdec`，随后因 NVMM caps 不兼容无法进入 `PAUSED`；补装 `gstreamer1.0-gl` 后结果不变。
 - 最终 PoC 以非 root `kiosk` 用户运行，Dashboard、WebKit 网络进程和 Web 进程正常存活，不再触发 X11 MIT-SHM 权限错误。
 - 自编译使用 GCC 12、Release、`-j2`，CMake 配置已完成，MiniBrowser 构建作为临时开发容器后台任务继续运行。
-- 结论与复现步骤记录在 `scripts/hwdecode_poc/RESULTS.md`；GStreamer 1.24 不是首次 WebRTC 验证的硬前置，下一步先用当前 1.20 构建验证真实 Dashboard，再判断 NVMM → DMA-BUF/GLMemory 桥接。
+- DMA-BUF 桥接实测上下文为 `OpenGL ES 3.2 NVIDIA 540.4.0 / NVIDIA Tegra Orin`，日志出现 `DirectDmabufExternal returned 1`，确认 NVMM FD → DMA-BUF → EGL external texture 可以不经 CPU 像素上传。
+- 结论与复现步骤记录在 `scripts/hwdecode_poc/RESULTS.md`；GStreamer 1.24 不是首次 WebRTC 验证的硬前置，下一步把已验证的包装逻辑做成 decodebin 可插入元素，再用当前 1.20 自编译浏览器验证真实 Dashboard。
 
 ## 2026-07-24 · 移除 3D 模型加载占位物
 
