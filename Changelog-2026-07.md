@@ -70,7 +70,7 @@
 
 ## 2026-07-24 · 3D 姿态与轨迹刷新目标提升至 50 Hz
 
-**提交**：`058adc8`、`4c4682c`（`codex/frontend-fps-audit`）
+**提交**：`058adc8`、`4c4682c`、`85bf60c`（main）
 
 ### 为什么
 
@@ -90,7 +90,8 @@
 - 前端构建、Python 编译、JavaScript 语法、`src/dist` 一致性和 payload 配置传递检查通过。
 - 可控三路 300 点数据中，普通 pose JSON 从约 18.7 KB 降至 1.47 KB，减少约 92.1%；快照、重叠增量、滚动裁剪、重复包和断档恢复检查通过。
 - 无头 Chromium 通过 50 Hz mock WebSocket 连续更新增量轨迹，成功加载 Babylon WebGL、GreasedLine offsets 和全部前端模块，无业务 JavaScript 异常。
-- 当前容器未运行，未在本机执行真实 ROS→WebSocket→GPU 的端到端 50 FPS 采样；实际帧率仍取决于浏览器垂直同步及 Jetson GPU 负载。
+- 合入 main 后用 live 50/50 配置重启：三路相机约 20.07 / 20.05 / 29.90 FPS，WebRTC healthy；WebSocket 首帧为三路 300 点快照，随后普通帧为每路约 1–3 个新增点的 delta。
+- 尚未人工确认真实屏幕的最终观感和端到端 FPS；实际帧率仍取决于浏览器垂直同步及 Jetson GPU 负载。
 
 ## 2026-07-24 · Recording 页显示录制盘剩余空间
 
