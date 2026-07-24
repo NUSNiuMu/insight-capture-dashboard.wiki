@@ -4,6 +4,31 @@
 
 ---
 
+## 2026-07-24 · 自然特征对齐阶段 0/1 基础
+
+**提交**：`8788cce`（`feature/markerless-alignment-phase1`）
+
+### 为什么
+
+- 三路 VIO 都使用 `frame_id=world`，但实际是三个独立原点；右红外 CameraInfo 又共用 `cam_right`，直接进入 RTAB-Map 会造成 frame 冲突。
+- insight3 的 NV12 转 mono8 实验代码忽略 `step`，缺少长度、编码和异常诊断；跨相机自然特征是否足够稳定也没有量化工具。
+
+### 做了什么
+
+- 新增按 active device profile 解析的显式拓扑：三路私有 `<camera>_odom`、唯一左右 frame、相机角色和阶段 1 阈值均不再由命令行人工传递。
+- 重写独立 stereo normalizer：按 stride 逐行提取 NV12 Y 平面，校验完整 NV12 长度和编码，输出紧密 mono8；派生 Image/CameraInfo 使用一致的 `<camera>_camera_left/right`，原 topic 和原始 VIO 不变。
+- 新增统一启动入口、三路 VIO→TF bridge、ROS frame/QoS/时钟/TF 机器审计、真实样本抓取工具。
+- 新增 ORB + Hamming、ratio test、双向一致性、空间覆盖和基础矩阵 RANSAC 验证器；JSON 输出特征数、各级匹配数、内点/率、Sampson 几何误差和 CPU/墙钟耗时。
+- 审核现有未跟踪 PoC：保留可重写的 bridge；标定板点云实验、三 RTAB-Map 同库定位和阶段 4 轨迹文件原样保留但不提交，未提前接入 Dashboard。
+
+### 怎么验证的
+
+- Python 编译和 8 项模块测试通过，包括带 padding 的 NV12、短缓冲区、非法编码、profile 拓扑、ORB 几何正/负样本。
+- 8 秒真实 ROS 基线确认每个相机内部左右图、CameraInfo 与 VIO 属于同一设备时钟域；最近 VIO 中位差约 2.05–3.20 ms。三个设备的绝对 header 时钟仍有约 0.35–1.25 s 固定偏移，不能跨设备直接当作同步时间。
+- 三路旁路实跑后，12 个派生 Image/CameraInfo topic frame 正确、布局异常为 0；三条 `<camera>_odom -> <camera>_camera_imu` TF 均出现，未发现重复父 frame，派生 QoS 为 Reliable/Volatile。
+- 当前 VIO child frame 只能根据 IMU 融合语义和 `camera_imu -> camera_left` 杆臂推断为 `camera_imu`，配置明确标记为待杆臂实验确认；因此阶段 0 完整验收仍未通过。
+- 一次未控制共同视场的真实快照只用于工具冒烟，三对均被阈值拒绝；受控视角/距离/曝光/负样本矩阵尚未采集，阶段 1 go/no-go 未判定，没有伪造实测结论。
+
 ## 2026-07-24 · Jetson 浏览器硬件解码 PoC
 
 **提交**：`b311eb8`、`72116cd`、`46b72de`（`codex/jetson-hwdecode-poc`）
