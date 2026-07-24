@@ -4,6 +4,27 @@
 
 ---
 
+## 2026-07-24 · 3D 姿态与轨迹刷新目标提升至 50 Hz
+
+**提交**：`058adc8`（`codex/frontend-fps-audit`）
+
+### 为什么
+
+- 三路 VIO 输入约 100 Hz，后端 pose 推送目标已经是 50 Hz，但 Babylon 绘制仍硬编码为 20 FPS，导致高频姿态更新无法形成独立画面。
+- 轨迹 payload 每次包含三路完整的 300 点历史；消息快于绘制时仍会重复更新 Tube 几何，产生不会上屏的 CPU/GPU 工作。
+
+### 做了什么
+
+- `display_fps_limit` 由后端随 pose payload 下发并实际控制 Babylon 绘制频率；`jetson-nx` profile 的显示目标改为 50 FPS。
+- WebSocket 广播改用单调时钟固定周期调度，避免 payload 构造耗时叠加到 20 ms 周期；过载时跳过错过的 deadline，不突发补发旧帧。
+- 姿态节点继续随 WebSocket 更新；轨迹 payload 在下一次实际绘制前合并，只用最新一包更新三条 Tube，并移除一层不必要的点克隆。
+
+### 怎么验证的
+
+- 前端构建、Python 编译、JavaScript 语法、`src/dist` 一致性和 payload 配置传递检查通过。
+- 无头 Chromium 成功加载构建后的 3D 页面、Babylon WebGL 和全部前端模块，无业务 JavaScript 异常。
+- 当前容器未运行，未在本机执行真实 ROS→WebSocket→GPU 的端到端 50 FPS 采样；实际帧率仍取决于浏览器垂直同步及 Jetson GPU 负载。
+
 ## 2026-07-24 · Recording 页显示录制盘剩余空间
 
 **提交**：`591868d`（main）
