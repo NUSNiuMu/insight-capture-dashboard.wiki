@@ -4,6 +4,23 @@
 
 ---
 
+## 2026-07-24 · 修复轨迹打分任务无法启动
+
+**提交**：`1ae7c1a`（main）
+
+### 为什么
+
+- Dashboard 服务拆分时遗漏了 `_ScoringJob` 的 `@dataclass` 装饰器，分析入口传入任务参数后触发 `_ScoringJob() takes no arguments`。
+
+### 做了什么
+
+- 恢复任务数据类装饰器，使后台打分任务能够按 bag、topic 和状态参数正常初始化。
+
+### 怎么验证的
+
+- 任务构造与源码编译检查通过。
+- 对 `insight_record_20260715_134710` 发起真实分析，任务状态为 `done`，三路 VIO covariance topic 均产生有效分数。
+
 ## 2026-07-24 · Insight9 双手点赞启停录制
 
 **提交**：`c9dd639`（main）
