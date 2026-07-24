@@ -4,6 +4,53 @@
 
 ---
 
+## 2026-07-24 · 自然特征对齐阶段 2/3 单 mapper 与单路定位
+
+**提交**：`db1c53f`（`feature/markerless-alignment-phase1`）
+
+### 为什么
+
+- insight9 需要在每次 session 内由唯一 RTAB-Map mapper 建图和回环，同时让
+  insight3_a 只消费实时地图特征，避免多个 RTAB-Map 进程读写同一数据库。
+- 阶段 1 的真实 PnP 数据表明 PLAN 初始 25 内点门槛会拒绝可信样本，必须按
+  已观测正负样本重新选择。
+- 本轮现场还发现发布端时钟模式变化：图像 header 使用设备单调时钟，VIO
+  使用 ROS/Unix 时钟，原样进入 TF 会产生约 `1.784e9 s` 的过去外推。
+
+### 做了什么
+
+- 新增单 insight9 mapper 启动入口：每次 session 使用独立数据库，拒绝已有
+  路径，并持有单 writer lock；insight3_a worker 不打开数据库，只订阅
+  `MapData`。
+- 解码 RTAB-Map zlib 描述子，维护节点、局部 3D 点、优化位姿和 map 坐标的
+  内存索引；历史位姿优化后重算地图点，索引限制为最新 30,000 个描述子。
+- insight3_a 使用 ORB/Hamming ratio test、双向一致性、候选节点和 PnP
+  RANSAC；连续一致结果才发布 `map_to_odom`。失配后保持最后校正并继续 VIO，
+  明显重定位跳变创建新 epoch。
+- 基于阶段 1 的 8 个真实 PnP 解，选择 11 内点和 0.65 内点率：保留两个可信
+  insight3_b 解并拒绝六个已观测错误解；明确记录 insight3_a 尚无可信正样本。
+- 只对 markerless 派生图像、CameraInfo 和 TF 使用接收时刻，使当前发布端
+  进入统一 ROS 时钟域；原始 topic 和时间戳保持不变。
+
+### 怎么验证的
+
+- 13 项模块测试、Python 编译、pyflakes、shell 语法和 diff 检查通过。
+- 真实 ROS 运行中，RTAB 延迟由错误的约 `1.784e9 s` 降到
+  `0.15–0.31 s`；两路派生图像/CameraInfo 审计均无缺 topic、frame 错误、
+  布局错误、TF 缺边或重复父 frame。`MapData` QoS 实测为
+  Reliable/Volatile，与 worker 一致。
+- 15 秒 MapData 审计收到 27 条消息，实时解码节点 1、ORB 描述子 309、3D 点
+  309、优化位姿和 `map_to_odom`，解码和索引错误均为 0。TF 树确认
+  `map -> insight9_a_odom`，未定位的 insight3_a 没有伪造 map 父边。
+- 现场相机未移动，数据库虽记录 405 个中间节点，但优化图只有 1 个位姿、无
+  link/回环；因此尚未实测 MapData 增量新关键节点、历史优化更新、回环修正和
+  地图撕裂情况。
+- insight3_a 当前图像对 309 个地图描述子只有 1 个双向匹配，被明确拒绝；
+  没有错误输出校正。因无可信共同场景和连续正样本，首次定位、VIO_ONLY 后
+  真实重定位及 epoch 跳变尚未通过，只完成代码路径和状态机测试。
+- 所有数据库、日志、TF 图和 JSON 审计保存在
+  `~/workspaces/insight_capture_tests/markerless_phase23/`，未进入仓库。
+
 ## 2026-07-24 · 自然特征对齐阶段 0/1 基础
 
 **提交**：`8788cce`（`feature/markerless-alignment-phase1`）
