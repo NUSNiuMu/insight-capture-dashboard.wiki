@@ -63,7 +63,7 @@
 
 ## 2026-07-24 · 3D 姿态与轨迹刷新目标提升至 50 Hz
 
-**提交**：`058adc8`（`codex/frontend-fps-audit`）
+**提交**：`058adc8`、`4c4682c`（`codex/frontend-fps-audit`）
 
 ### 为什么
 
@@ -74,12 +74,15 @@
 
 - `display_fps_limit` 由后端随 pose payload 下发并实际控制 Babylon 绘制频率；`jetson-nx` profile 的显示目标改为 50 FPS。
 - WebSocket 广播改用单调时钟固定周期调度，避免 payload 构造耗时叠加到 20 ms 周期；过载时跳过错过的 deadline，不突发补发旧帧。
-- 姿态节点继续随 WebSocket 更新；轨迹 payload 在下一次实际绘制前合并，只用最新一包更新三条 Tube，并移除一层不必要的点克隆。
+- 轨迹协议改为“完整快照 + 序号增量”：首次连接、每 2 秒、清轨迹、回放切换或对齐矩阵变化时发送 300 点快照，普通 50 Hz 周期只发送约 2 个新增点；断档时浏览器重连获取快照。
+- 浏览器在消息到达时增量维护三路 300 点缓存，每个显示周期只应用最新 pose；静态模型检查不再进入每帧异步路径。
+- 三条 Babylon Tube 改为固定容量 GreasedLine，通过 `offsets` 更新单个顶点缓冲，不再反复计算 Tube 截面、法线和完整网格；Keep trajectory 模式按 300 点分块扩容。
 
 ### 怎么验证的
 
 - 前端构建、Python 编译、JavaScript 语法、`src/dist` 一致性和 payload 配置传递检查通过。
-- 无头 Chromium 成功加载构建后的 3D 页面、Babylon WebGL 和全部前端模块，无业务 JavaScript 异常。
+- 可控三路 300 点数据中，普通 pose JSON 从约 18.7 KB 降至 1.47 KB，减少约 92.1%；快照、重叠增量、滚动裁剪、重复包和断档恢复检查通过。
+- 无头 Chromium 通过 50 Hz mock WebSocket 连续更新增量轨迹，成功加载 Babylon WebGL、GreasedLine offsets 和全部前端模块，无业务 JavaScript 异常。
 - 当前容器未运行，未在本机执行真实 ROS→WebSocket→GPU 的端到端 50 FPS 采样；实际帧率仍取决于浏览器垂直同步及 Jetson GPU 负载。
 
 ## 2026-07-24 · Recording 页显示录制盘剩余空间
