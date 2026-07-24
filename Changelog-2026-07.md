@@ -4,6 +4,40 @@
 
 ---
 
+## 2026-07-24 · 恢复无标记建图采集时间同步
+
+**提交**：`c736c85`（`feature/markerless-alignment-phase1`）
+
+### 为什么
+
+- phase23 曾把左右图、CameraInfo 和 100 Hz VIO 分别改成各自回调的接收
+  时刻。真实旋转时，调度延迟会让不同曝光时刻的双目数据被配对，点云出现
+  扇开、重影和错乱。
+- 复核阶段 0 原始审计确认 insight9 左右图和 CameraInfo 时间差为 0，最近
+  VIO 中位差约 2.05 ms、最大约 7.04 ms；此前“图像和 VIO 分属不同时间域”
+  的判断不成立。
+- RTAB-Map 只临时安装在当时的运行容器，重建容器或直接使用旧镜像会再次
+  出现 `package 'rtabmap_slam' not found`。
+
+### 做了什么
+
+- phase23 恢复 source timestamp，保留同一设备采集时钟下的双目、CameraInfo
+  和 VIO 相对时间，不再对每个回调独立调用 `now()`。
+- 启动入口从 live `cameras.json` 校验并导出 `ROS_DOMAIN_ID`，保证原生
+  RTAB-Map进程与 Python bridge 都进入 domain 20。
+- 开发镜像固化 `ros-humble-rtabmap-slam` 和 `ros-humble-rtabmap-msgs`；运行
+  文档补充旧镜像需要重新构建。
+
+### 怎么验证的
+
+- 15 项 markerless 测试、shell 语法和 diff 检查通过。
+- 8 秒真实 ROS 审计确认 insight9 原始左右图和 CameraInfo 时间差均为 0，
+  最近 VIO 中位差 2.95 ms、最大 5.47 ms；bridge 的
+  `receive_retimestamped=0`，没有编码、布局或回调异常。
+- RTAB-Map 在 domain 20 连续处理 77 次输入；验证进程通过 SIGINT 停止，未
+  遗留 mapper 或 bridge。机器结果保存在
+  `~/workspaces/insight_capture_tests/markerless_source_restore_20260724/`。
+
 ## 2026-07-24 · 修复无标记对齐 RViz 相机控制
 
 **提交**：`05c63e1`（`feature/markerless-alignment-phase1`）
@@ -29,8 +63,8 @@
   insight3_a 只消费实时地图特征，避免多个 RTAB-Map 进程读写同一数据库。
 - 阶段 1 的真实 PnP 数据表明 PLAN 初始 25 内点门槛会拒绝可信样本，必须按
   已观测正负样本重新选择。
-- 本轮现场还发现发布端时钟模式变化：图像 header 使用设备单调时钟，VIO
-  使用 ROS/Unix 时钟，原样进入 TF 会产生约 `1.784e9 s` 的过去外推。
+- 当时把 RTAB 日志中的巨大时间差解释为图像和 VIO 分属不同时间域；后续
+  `c736c85` 复核原始时间戳后确认这是错误判断，receive 重打时间方案已撤销。
 
 ### 做了什么
 
@@ -44,16 +78,16 @@
   明显重定位跳变创建新 epoch。
 - 基于阶段 1 的 8 个真实 PnP 解，选择 11 内点和 0.65 内点率：保留两个可信
   insight3_b 解并拒绝六个已观测错误解；明确记录 insight3_a 尚无可信正样本。
-- 只对 markerless 派生图像、CameraInfo 和 TF 使用接收时刻，使当前发布端
-  进入统一 ROS 时钟域；原始 topic 和时间戳保持不变。
+- 当时对 markerless 派生图像、CameraInfo 和 TF 使用接收时刻；后续旋转
+  验证发现该方案破坏同帧同步，已由 `c736c85` 恢复 source timestamp。
 
 ### 怎么验证的
 
 - 13 项模块测试、Python 编译、pyflakes、shell 语法和 diff 检查通过。
-- 真实 ROS 运行中，RTAB 延迟由错误的约 `1.784e9 s` 降到
-  `0.15–0.31 s`；两路派生图像/CameraInfo 审计均无缺 topic、frame 错误、
-  布局错误、TF 缺边或重复父 frame。`MapData` QoS 实测为
-  Reliable/Volatile，与 worker 一致。
+- 当时 receive 重打时间使 RTAB 显示延迟降到 `0.15–0.31 s`，但该指标只反映
+  header 接近 Unix 当前时刻，不能证明双目和 VIO 保持采集同步；该验证结论
+  已被后续旋转测试推翻。`MapData` QoS 实测为 Reliable/Volatile，与 worker
+  一致。
 - 15 秒 MapData 审计收到 27 条消息，实时解码节点 1、ORB 描述子 309、3D 点
   309、优化位姿和 `map_to_odom`，解码和索引错误均为 0。TF 树确认
   `map -> insight9_a_odom`，未定位的 insight3_a 没有伪造 map 父边。
