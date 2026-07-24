@@ -4,6 +4,21 @@
 
 ---
 
+## 2026-07-24 · 修复无标记对齐 RViz 相机控制
+
+**提交**：`05c63e1`（`feature/markerless-alignment-phase1`）
+
+### 做了什么
+
+- 为阶段 2/3 RViz 配置补齐 `MoveCamera`、`Interact`、`Select` 和
+  `FocusCamera` 标准工具。原配置只有 Orbit 视图控制器但没有相机输入工具，
+  因而鼠标拖动和 `M` 快捷键无法旋转视角。
+
+### 怎么验证的
+
+- YAML 解析和工具类顺序检查通过；在 Jetson 本机显示环境实际加载配置，
+  RViz 使用 OpenGL 4.6 连续运行且无段错误，最后通过 SIGINT 正常退出。
+
 ## 2026-07-24 · 自然特征对齐阶段 2/3 单 mapper 与单路定位
 
 **提交**：`db1c53f`（`feature/markerless-alignment-phase1`）
