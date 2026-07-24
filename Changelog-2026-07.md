@@ -6,7 +6,7 @@
 
 ## 2026-07-24 · Jetson 浏览器硬件解码 PoC
 
-**提交**：`b311eb8`（`codex/jetson-hwdecode-poc`）
+**提交**：`b311eb8`、`72116cd`（`codex/jetson-hwdecode-poc`）
 
 ### 为什么
 
@@ -17,15 +17,17 @@
 
 - 新增隔离的 Firefox V4L2-DRM 探针、WebKitGTK kiosk 启动器、H.264 测试页和浏览器内 WebRTC/视频/WebGL 指标面板；强制 `nvv4l2decoder` 并禁用软件 H.264 解码器，避免静默回退。
 - Firefox 152.0.5 包含 V4L2-DRM 代码，但机器没有标准 `/dev/video*` 解码节点；NVIDIA `/dev/v4l2-nvdec` 无法通过 Firefox `v4l2test`。
-- WebKitGTK 2.50.4 需显式注册 NVIDIA EGL vendor 才能启动；Jammy 发行构建未暴露 `RTCPeerConnection`，不能直接承接现有 WebRTC。
+- WebKitGTK 2.50.4 需显式注册 NVIDIA EGL vendor 才能启动；Jammy 发行构建即使打开运行时 WebRTC 设置也没有 `RTCPeerConnection`，源码和构建配置确认其未启用实验性的 `ENABLE_WEB_RTC`。
 - 本地 H.264 测试中 WebKit 确实选择 `nvv4l2decoder` 并打开 NVDEC，但其 `memory:NVMM` 输出被 WebKit sink 以 `caps=EMPTY` 拒绝；允许回退时实际使用 `openh264dec`，禁用回退后播放按预期失败。
+- 新增可复现的 WebKitGTK 配置脚本，保留 JIT、Skia、WebGL 和 GStreamer-GL，只构建 GTK3 MiniBrowser；在 Jetson 当前 GStreamer 1.20 + OpenSSL 3 环境中已确认 `ENABLE_WEB_RTC`、`USE_GSTREAMER_WEBRTC`、`USE_GSTREAMER_GL` 均成功启用。
 
 ### 怎么验证的
 
 - 使用 Jetson 硬件编码生成 640×480、30 FPS、10 秒 H.264 测试片段；软件回退路径约 30 FPS、0 丢帧。
 - GStreamer 日志确认 `nvv4l2decoder` 打开 `/dev/v4l2-nvdec`，随后因 NVMM caps 不兼容无法进入 `PAUSED`；补装 `gstreamer1.0-gl` 后结果不变。
 - 最终 PoC 以非 root `kiosk` 用户运行，Dashboard、WebKit 网络进程和 Web 进程正常存活，不再触发 X11 MIT-SHM 权限错误。
-- 结论与复现步骤记录在 `scripts/hwdecode_poc/RESULTS.md`；下一阶段需要 WebRTC-enabled WebKit + GStreamer 1.24+，并验证或实现 NVMM → DMA-BUF/GLMemory 桥接。
+- 自编译使用 GCC 12、Release、`-j2`，CMake 配置已完成，MiniBrowser 构建作为临时开发容器后台任务继续运行。
+- 结论与复现步骤记录在 `scripts/hwdecode_poc/RESULTS.md`；GStreamer 1.24 不是首次 WebRTC 验证的硬前置，下一步先用当前 1.20 构建验证真实 Dashboard，再判断 NVMM → DMA-BUF/GLMemory 桥接。
 
 ## 2026-07-24 · 移除 3D 模型加载占位物
 
