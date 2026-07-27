@@ -4,6 +4,17 @@
 
 ---
 
+## 2026-07-27 · 关闭 RViz 后自动释放验证服务
+
+**提交**：`88480f9`（`feature/insight9-realtime-mapping`）
+
+- `run_mapping_validation_rviz.sh` 在关闭 RViz、按 `Ctrl+C`、收到终止信号或
+  启动失败退出时，自动停止稀疏 mapper、Insight3 localizer 和 SuperGlue。
+- 清理保留脚本原退出码，并在停止容器后撤销临时 X11 授权，避免验证服务继续
+  占用 dashboard 所需的 CPU、GPU 和内存。
+- 使用 mock Docker 分别验证正常退出和 SIGINT 路径，确认三个服务均被停止；
+  Bash 语法与差异检查通过。
+
 ## 2026-07-27 · Insight3 轨迹保留长度与 Insight9 对齐
 
 **提交**：`bed1851`（`feature/insight9-realtime-mapping`）
