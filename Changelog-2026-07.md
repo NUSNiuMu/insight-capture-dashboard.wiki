@@ -4,6 +4,15 @@
 
 ---
 
+## 2026-07-27 · Insight3 轨迹保留长度与 Insight9 对齐
+
+**提交**：`bed1851`（`feature/insight9-realtime-mapping`）
+
+- 两路 Insight3 从最多 1,000 点改为与 Insight9 相同的最多 200 点。
+- 三条轨迹均按 50 ms 目标间隔采样，约保留最近 10 秒，达到上限后旧点随新点
+  进入逐个消失。
+- Compose 显式固定 200 点；实机状态确认 A、B 的 `history_points` 均封顶 200。
+
 ## 2026-07-27 · 小幅重定位校正不再清空 Insight3 轨迹
 
 **提交**：`b1185d1`（`feature/insight9-realtime-mapping`）
