@@ -4,6 +4,23 @@
 
 ---
 
+## 2026-07-27 · 补齐容器化 RViz 建图查看器
+
+**提交**：`24fa028`（`feature/insight9-realtime-mapping`）
+
+### 做了什么
+
+- 新增独立的 ROS Humble RViz 验证镜像，永久安装 `ros-humble-rviz2`，不再
+  假设 dashboard 运行镜像包含 GUI 工具，也不修改客户发布镜像。
+- dashboard、mapper 和 RViz 验证容器统一使用 host IPC，解决 Fast DDS
+  可以发现话题但共享内存数据跨容器不可达的问题。
+- 文档补充临时 X11 root 授权、启动和授权回收命令。
+
+### 怎么验证的
+
+- Compose 配置校验通过，`insight-rviz-validation:humble` 构建成功；
+  镜像内 `/opt/ros/humble/bin/rviz2` 已确认存在。
+
 ## 2026-07-27 · 固化官方 SuperGlue 并验证 Insight9 在线稀疏建图
 
 **提交**：`585110b`（`feature/insight9-realtime-mapping`）
