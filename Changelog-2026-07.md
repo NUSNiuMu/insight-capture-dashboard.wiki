@@ -4,6 +4,30 @@
 
 ---
 
+## 2026-07-27 · 三相机重定位切换为纯稀疏模式
+
+**提交**：`167cb97`（`feature/insight9-realtime-mapping`）
+
+### 为什么
+
+- 稠密 StereoSGBM 地图只用于观察场景形状，不参与 Insight3 到 Insight9 的
+  重定位；继续运行会额外占用 CPU 和内存。
+
+### 做了什么
+
+- 新会话入口主动停止稠密 mapper，只重建 Insight9 稀疏描述子地图和双
+  Insight3 localizer。
+- RViz 移除两个稠密点云图层，默认显示确认稀疏地图，以及 Insight9、
+  Insight3 A、Insight3 B 三条轨迹。
+- RViz Compose 服务不再依赖稠密 mapper；稠密节点仍作为可选诊断工具保留。
+
+### 怎么验证的
+
+- 稠密 current/fused 话题均无发布者。
+- 稀疏首帧实测 266 个双目匹配、186 个有效三角化候选点。
+- 三条 Path 均各有一个发布者；RViz 配置解析、Compose 校验、shell 语法和
+  差异检查通过。
+
 ## 2026-07-27 · RViz 验证每次从空地图开始
 
 **提交**：`cf15936`（`feature/insight9-realtime-mapping`）
