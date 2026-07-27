@@ -4,6 +4,35 @@
 
 ---
 
+## 2026-07-27 · 三相机推理运行时移除 PyTorch
+
+**提交**：`f4930ec`（`feature/insight9-realtime-mapping`）
+
+### 做了什么
+
+- 镜像改为多阶段构建：PyTorch 仅在 builder 阶段导出固定 ONNX，最终容器改用
+  NVIDIA TensorRT 25.04，运行进程只依赖 TensorRT、CUDA C API 和 NumPy。
+- 将 SuperPoint 的 softmax、NMS、边界过滤、Top-K 和描述子采样全部并入
+  FP16 引擎；SuperGlue/Sinkhorn 继续使用 FP32。
+- 删除 worker 的 PyTorch import、后端选择和回退路径；缓存 manifest 升级，
+  同时校验 ONNX、plan、TensorRT、CUDA 和 GPU compute capability。
+- 官方代码和三份权重仍保留在内部验证镜像中；旧 PyTorch 运行镜像不再存在。
+
+### 为什么
+
+- 三相机定位已经确认 TensorRT 可行，继续携带完整 PyTorch 开发运行环境会造成
+  不必要的磁盘、依赖和运行时复杂度。
+
+### 怎么验证的
+
+- 最终容器 `torch_spec=None`，health 返回 `tensorrt-cuda`、TensorRT
+  10.9.0.34、CUDA 12.9、Orin SM 8.7；设备引擎冷构建和缓存重启均通过。
+- Docker 解包占用由约 17.4 GB 降到 9.48 GB。
+- 固定纹理中 PyTorch/纯 TensorRT 都检测到 209 个关键点；匹配数为 193/187，
+  匹配集合 Jaccard 为 0.8537。预热后特征提取 21.69 ms、完整匹配 68.81 ms。
+- 实时 Insight9 样本得到 336 个双目匹配和 189 个有效三角化点；两路 Insight3
+  localizer 均已连接新服务并等待新会话地图确认点。
+
 ## 2026-07-27 · 关闭 RViz 后自动释放验证服务
 
 **提交**：`88480f9`（`feature/insight9-realtime-mapping`）
