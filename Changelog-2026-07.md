@@ -4,6 +4,50 @@
 
 ---
 
+## 2026-07-27 · 修复失效的原始图像解码调用 + Dashboard 死代码大扫除
+
+**提交**：`b3bb931`（`feature/insight9-realtime-mapping`）
+
+- `_decode_calibration_message` 在 `c481212` 删除旧标定链路时被一并删掉，但
+  `image_pipeline.py` 里两处调用（夹爪追踪解码兜底、`_decode_display_image`
+  的非 mono8 兜底）没有同步清理——任何非 mono8/压缩流的原始相机会命中
+  `AttributeError`，被 `_frame_worker_loop` 的宽泛 try/except 悄悄吞掉，画面
+  静默停止刷新、不报错。当前四份设备 profile 都只用 mono8 或压缩流，尚未
+  触发，但是个定时炸弹。改为在 `ImagePipeline` 内部实现真正的解码
+  （mono8/8uc1 直通、NV12→BGR 全彩转换、compressed 走 `cv2.imdecode`）。
+- 五个并行审计智能体分别覆盖 HTTP/WS 层、核心节点+运行时、mixin/子进程
+  worker、录制后处理子系统、前端，交叉核实后删除确认零调用/零读取的僵尸
+  代码：
+  - 三条 HTTP 路由（相机手部叠加 JSON、手动录制同步、rosbag-sync 设置
+    读写）及其唯一支撑的辅助函数；`/api/images/capabilities` 虽然前端也不
+    调，但外部契约测试脚本和文档都在用，予以保留。
+  - `PlaybackRoutes._on_playback_finished`（`context.py` 里同名方法才是真正
+    接的回调）、`invalidate_trace_snapshots()`、`WebRtcStreams.has_sessions()`、
+    `WebRtcSession.topic_type`、`PlaybackManager.get_bag_time_range()`。
+  - 手势分类的 write-only 诊断字段（`curled_fingers`/`reasons`）。
+  - 多处"算出来发给前端但没人读"的 wire 字段：mapping 每状态 `age_ms`、
+    录制 `status()` 14 个字段里的 10 个（`pid`/`pids`/`started_at`/`topics`/
+    `merge_state`/`merge_error`/host-sync 三件套/`sync_status`，内部状态本身
+    保留，只删 API 暴露）、bag 目录原始 `path`/`size_bytes`/
+    `modified_at_epoch_s`、优化结果的轨迹图路径字段/`total_steps`、话题目录
+    里每项的 `label`/`camera`/`tail`/`default_selected`（排序键同步换成
+    `short_name`）。
+  - bag 目录的 `labeled` 徽章（全仓库没有任何打标签功能，永远 `False`）和
+    `optimized` 徽章（检查的路径和真实产物目录 `runs/<name>/` 对不上，结构性
+    永远 `False`），连同前端对应徽章一起删除。
+  - 前端死文件 `index.html`（`/` 和 `/3d` 都固定返回 `3d.html`）、指向不存在
+    元素的 `camera-page-meta` 分支、`updateCameraPanelLayout` 里打不到的非
+    spatial 布局分支及配套 `.image-camera-dock` CSS、没人调用的
+    `showRestartBanner()`（重启横幅目前无法通过任何路径显示，一并清理了
+    随之变成写而不读的 `settingsRestartBanner` 引用）。
+- 验证：全部触碰到的 Python 文件 `py_compile` 通过；`camera_setup.py`/
+  `topic_catalog.py`/`bag_catalog.py` 关键函数用真实 config 和 rosbag 数据跑
+  一遍核对输出结构；全仓库 grep 确认无遗留引用；前端重新执行 `build.js`
+  同步 `dist/`。过程中发现并修复一处自己引入的回归——精简
+  `RecordingManager.status()` 时漏查到 `gesture_recording.py`
+  的 `_toggle_recording()` 内部还在读同一个 dict 的 `merge_state` 键判断是否
+  阻塞新录制，已改为直接读 `recording_manager.merge_state` 属性。
+
 ## 2026-07-27 · 精简 Dashboard runtime 常驻服务
 
 **提交**：`82d22d4`（`feature/insight9-realtime-mapping`）
