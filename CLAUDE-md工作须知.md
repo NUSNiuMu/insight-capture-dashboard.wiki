@@ -13,15 +13,11 @@
 ```
 config/
   cameras.json                # 机群配置：相机列表/话题/布局/ROS_DOMAIN_ID（分支间不同！）
-  board_calibration.json      # AprilTag 板规格 + 对齐门控参数（分支间不同！）
   rosbag_storage_sqlite3.yaml # 录制 sqlite 存储参数（WAL + synchronous=OFF，断电恢复用）
-  alignment/live_alignment_state.json   # 运行时产物：持久化的对齐解，勿提交
 scripts/
   multi_camera_dashboard_web.py   # ★ 主后端：ROS2 订阅 + aiohttp API/WS + 各功能页后端
   multi_camera_dashboard_qt.py    # Qt 原生监控窗口（左半屏，配显示器用）
   webrtc_stream.py                # [jetson-nx] 硬件 H.264 WebRTC 相机流
-  live_alignment.py               # 对齐标定 Mixin：AprilTag 检测→板位姿→VIO 锚定
-  session_alignment.py            # 位姿/变换数学工具（四元数、插值、平均）
   camera_setup.py                 # cameras.json 解析、话题名拼装（被各脚本共用）
   gripper_tracking.py / gripper_calibrate.py   # 夹爪开合跟踪与标定
   hand_overlay.py                 # 手部关键点覆盖层（vision_msgs）
@@ -62,7 +58,7 @@ looper_cli/                   # 相机设备 OTA/管理 CLI（独立小工具，
 
 > 2026-07-13 起：不再是"一个设备一个 git 分支"。`main` 是唯一代码分支（原 `deploy/jetson-nx`
 > 已合并进来，旧 `main` 存档在 `archive/main-pre-jetson-nx-20260713`）；三台设备的差异收敛到
-> `config/devices/<name>/{cameras.json,board_calibration.json,post_processing.json}`，用
+> `config/devices/<name>/{cameras.json,post_processing.json}`，用
 > `scripts/select_device.sh <name>` 选择。原因：审计发现"三分支只差 config"这个约定长期没被
 > 遵守——`deploy/lite` 落后 34 个提交、缺整个部署工具链，`deploy/lite-779` 有 26 个独有提交
 > （虽然逐条核实后都已被 main 独立吸收，没有丢东西，但完全是运气好）。单分支 + config
@@ -76,7 +72,7 @@ looper_cli/                   # 相机设备 OTA/管理 CLI（独立小工具，
   jetson-nx 专属功能），只用于本地开发，不发布镜像。
 - `lite-779` profile：779 设备在用，insight7_a / insight7_b / insight9_a 彩色相机机群，
   走 `color_compressed` 流，同样只用于本地开发。
-- 三个 profile **只应该在 `config/devices/<name>/` 那三个文件不同**——代码只有一份，不再
+- 三个 profile **只应该在 `config/devices/<name>/` 那两个文件不同**——代码只有一份，不再
   需要 cherry-pick 到"相关分支"，因为已经没有相关分支了。
 - **当前设备用的是哪个 profile 不要假设，先 `cat config/.device` 确认**——这是上一版
   "先 `git branch --show-current` 确认"的等价物，同样的道理：本页曾经默认写死"本机=779"，
@@ -119,7 +115,7 @@ looper_cli/                   # 相机设备 OTA/管理 CLI（独立小工具，
 ## 提交规范
 
 - 提交信息风格：`deploy/lite: <做了什么>` 或 `fix: <修了什么>`，正文写清动机与实测数据（看 `git log` 学样）。
-- `config/alignment/live_alignment_state.json` 和 `**/__pycache__/*.pyc` 是运行时产物，会经常出现在 git status 里，**不要提交**。
+- `**/__pycache__/*.pyc` 是运行时产物，会经常出现在 git status 里，**不要提交**。
 
 ## 语言
 

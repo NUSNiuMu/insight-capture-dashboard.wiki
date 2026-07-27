@@ -4,6 +4,22 @@
 
 ---
 
+## 2026-07-27 · 删除旧 AprilTag 在线标定链路
+
+**提交**：`c481212`（`feature/insight9-realtime-mapping`）
+
+- 全局建图/实时重定位已经成为 Dashboard 唯一空间位姿来源，因此删除旧
+  `LiveAlignmentMixin`、AprilTag 检测/共识/持久化模块和变换数学 facade；
+  Dashboard 直接广播全局 pose 与轨迹。
+- 删除旧设置 API、CLI 参数、相机信息/标定图像订阅、前端样式和
+  `board_calibration.json` 三个设备模板；设备 profile 只保留
+  `cameras.json` 与 `post_processing.json`。
+- 同步清理 README、使用/部署文档、PRD 与 Wiki 校准专题页；重定位内部的
+  双目相机内参与夹爪 ArUco 识别保持不变。
+- 三个设备 profile 均通过配置生成；真实容器重启后 `/healthz` 正常，旧
+  `/api/settings/board-calibration` 返回 404；无头 Chromium 加载 `/3d`
+  返回 200、无 Alignment 控件、控制台零错误。
+
 ## 2026-07-27 · 合并 3D 轨迹与地图控制
 
 **提交**：`f460d12`（`feature/insight9-realtime-mapping`）

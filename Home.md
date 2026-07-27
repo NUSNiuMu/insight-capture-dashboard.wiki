@@ -1,6 +1,6 @@
 # Insight Capture Dashboard — 文档中心
 
-实时多相机监控仪表盘：多路相机图像 + 多路 VIO 轨迹 3D 显示 + AprilTag 板在线对齐标定。运行在 Jetson 上，Docker 部署。
+实时多相机监控仪表盘：多路相机图像 + 全局建图/重定位轨迹 3D 显示。运行在 Jetson 上，Docker 部署。
 
 ## 变更日志
 
@@ -14,7 +14,6 @@
 
 - [产品需求文档（PRD）](产品需求文档-PRD) — 全模块功能与需求总览
 - [使用手册](使用手册) — 日常使用/采集流程/故障排查，镜像自仓库 `docs/USAGE.md`
-- [校准原理与参数](校准原理与参数)
 - [CLAUDE.md 工作须知](CLAUDE-md工作须知) — 其他设备用 Claude Code 开发时下载到项目根目录
 - [部署与发布手册](部署与发布手册) — 开发者打包 / 使用者升级 / 全新设备部署，含使用者路径的 JetPack/docker/nvidia-container-runtime 前置条件核对命令，镜像自仓库 `docs/DEPLOYMENT.md`
 
@@ -31,5 +30,5 @@
 | `lite-779` | 779（Jetson，开发机） | insight7_a / insight7_b / insight9_a（彩色） | `color_compressed` | 否，仅开发机本地 config |
 | `lite` | 另一台开发机 | insight3_a / insight3_b（红外） | `infra1` | 否，仅开发机本地 config |
 
-三个 profile 只应该在 `config/devices/<name>/{cameras.json,board_calibration.json,
-post_processing.json}` 不同；代码只有一份（`main`），不再需要跨分支 cherry-pick。
+三个 profile 只应该在 `config/devices/<name>/{cameras.json,post_processing.json}`
+不同；代码只有一份（`main`），不再需要跨分支 cherry-pick。
