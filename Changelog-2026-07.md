@@ -4,6 +4,20 @@
 
 ---
 
+## 2026-07-27 · 前端只使用三路全局轨迹
+
+**提交**：`64b5e9f`（`feature/insight9-realtime-mapping`）
+
+- Insight9、Insight3 A、Insight3 B 的模型和网页轨迹统一由建图/重定位的全局
+  Pose 驱动，不再订阅或回退到旧 VIO 位姿。
+- 三路全局 Pose 与 Path 均按 50 Hz 发布；新录制默认保存这些话题，回放继续
+  使用同一套全局坐标。没有全局话题的历史 bag 不再回退显示旧轨迹。
+- 删除重复的 mapping WebSocket、整条 Path 和稀疏点坐标传输；网页只保留一个
+  50 Hz 姿态 WebSocket，建图点数和状态改为 500 ms REST 轮询。
+- 删除在线 AprilTag 对齐的网页、API 和运行入口，建图重定位成为唯一在线校准源。
+- 实机验证 Insight9 Path 为 49.8 Hz，录制目录默认选中三路全局 Pose/Path；
+  Playwright 确认页面只有一个轨迹 WebSocket、无在线标定面板和脚本错误。
+
 ## 2026-07-27 · 模型改由三条全局轨迹驱动
 
 **提交**：`0dd43bd`（`feature/insight9-realtime-mapping`）
