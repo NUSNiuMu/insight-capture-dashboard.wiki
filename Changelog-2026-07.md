@@ -4,6 +4,21 @@
 
 ---
 
+## 2026-07-27 · 精简 SuperGlue TensorRT 运行镜像
+
+**提交**：`6cb9808`（`feature/insight9-realtime-mapping`）
+
+- 最终运行镜像改为 Ubuntu 24.04；固定版本的 NVIDIA TensorRT 镜像只作为
+  TensorRT/CUDA 动态库来源，不再把完整 CUDA 开发工具、HPC-X/NCCL、
+  samples、headers、静态库及未使用的 Lean/Dispatch 运行时带入最终层。
+- 只复制首次建引擎和推理需要的版本化动态库，并在镜像内重建符号链接；同时
+  删除运行阶段不使用的 SuperGlue 源码和权重副本。
+- 镜像从 9.48 GB 降至 2.13 GB，减少 7.35 GB（约 77.5%），仍保留空缓存首次
+  启动时在当前 Jetson 自动生成设备专用 TensorRT plan 的能力。
+- 在 Orin 上用空 volume 成功生成 SuperPoint FP16 和 SuperGlue FP32 引擎；
+  两轮 GPU 预热正常，容器健康检查通过，真实 IPC 图像匹配得到 357 对匹配点。
+  当前 Compose 服务已切换到精简镜像并保持 healthy。
+
 ## 2026-07-27 · 删除旧 AprilTag 在线标定链路
 
 **提交**：`c481212`（`feature/insight9-realtime-mapping`）
