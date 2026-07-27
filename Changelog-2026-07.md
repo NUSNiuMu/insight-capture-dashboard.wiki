@@ -4,6 +4,23 @@
 
 ---
 
+## 2026-07-27 · 建图重定位不再挤占采集与录制
+
+**提交**：`85bcc87`（`feature/insight9-realtime-mapping`）
+
+- dashboard 复用现有 Insight3 图像 reader，以 2 Hz 中继给 localizer，删除
+  两个额外的 20 Hz 全帧原图 DDS reader；Insight3 B 从 13–14 FPS 恢复到
+  稳定 20 FPS。
+- 网页模型和轨迹继续由 50 Hz 全局 Pose 驱动；200 点完整 Path 降为 5 Hz
+  调试输出且不再默认录制，避免重复序列化整条历史。
+- 三路全局 Pose 合并进对应相机 recorder，录制 part 从 9 个降为 7 个；
+  400 Hz IMU 增加 keep-last 1000 深度 QoS，吸收短时 CPU 调度停顿。
+- 3D 页面恢复独立的轨迹控制卡片，地图点数与 New map 保持单独卡片；相机
+  元数据轮询降为 4 Hz，Jetson 3D 渲染恢复 20 FPS。
+- 在 3D/WebRTC 同时运行时完成两轮 30 秒三相机录制；最终三路图像
+  20/20/30 FPS、三路 IMU 约 400 Hz，所有受检话题 missing 和 writer drop
+  均为 0。
+
 ## 2026-07-27 · 前端只使用三路全局轨迹
 
 **提交**：`64b5e9f`（`feature/insight9-realtime-mapping`）
