@@ -4,6 +4,16 @@
 
 ---
 
+## 2026-07-27 · 合并 3D 轨迹与地图控制
+
+**提交**：`f460d12`（`feature/insight9-realtime-mapping`）
+
+- 删除独立的轨迹控制卡片和 `Trails visible` 开关，轨迹保持默认可见。
+- 将 `Clear trail`、`Keep trail` 移入地图状态卡片，按顺序放在
+  `New map` 左侧，保留原有清空和保留轨迹行为。
+- 重新构建前端；Playwright 验证按钮布局、切换与清空交互正常，页面无控制台
+  错误，验证期间未触发新建地图。
+
 ## 2026-07-27 · 建图重定位不再挤占采集与录制
 
 **提交**：`85bcc87`（`feature/insight9-realtime-mapping`）
