@@ -4,6 +4,30 @@
 
 ---
 
+## 2026-07-27 · RViz 验证每次从空地图开始
+
+**提交**：`cf15936`（`feature/insight9-realtime-mapping`）
+
+### 为什么
+
+- 普通 `docker compose up -d` 会复用正在运行的 mapper，上一轮内存中的
+  融合点云、关键帧和已校正轨迹也会继续发布，看起来像加载了旧地图。
+
+### 做了什么
+
+- 新增统一启动脚本，每次强制重建稀疏 mapper、稠密 mapper 和双 Insight3
+  localizer，再打开 RViz；SuperGlue 服务不保存地图，继续复用以避免重新
+  加载模型。
+- 脚本自动设置、回收 X11 root 授权，并校验 display socket 和
+  `XAUTHORITY`。
+
+### 怎么验证的
+
+- 重置后稠密状态回到 `keyframe=1`、本轮首帧 7,030 个融合体素；稀疏状态
+  回到 `keyframe=1`、`confirmed=0`。
+- 两路 Insight3 均为 `localized=false`、`published_path_points=0`，确认旧的
+  全局校正和轨迹没有继续发布；Compose 参数、shell 语法和差异检查通过。
+
 ## 2026-07-27 · 两路 Insight3 定位到 Insight9 全局地图
 
 **提交**：`f3d8c71`（`feature/insight9-realtime-mapping`）
