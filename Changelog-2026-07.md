@@ -4,6 +4,40 @@
 
 ---
 
+## 2026-07-27 · 两路 Insight3 定位到 Insight9 全局地图
+
+**提交**：`f3d8c71`（`feature/insight9-realtime-mapping`）
+
+### 为什么
+
+- 两路 Insight3 的 VIO 使用各自独立原点，原始轨迹不能直接叠加到 Insight9
+  地图。
+- `feature/markerless-alignment-phase1` 的 RTAB-Map 方案已放弃，远端分支已
+  删除，相关提交不应合并或部署。
+
+### 做了什么
+
+- Insight9 官方 SuperPoint/SuperGlue 稀疏地图增加三维位置和 256 维描述子
+  输出，并修正图像先于 VIO 到达时首关键帧被丢弃的问题。
+- 两路 Insight3 直接以 SuperPoint 描述子匹配 Insight9 三维地标，通过 PnP、
+  空间覆盖、重投影误差和连续三帧一致性独立求全局校正，不使用 RTAB-Map。
+- 定位前缓存最多 1,000 个 VIO 点；确认后整段轨迹立即重建到
+  `insight9_map`。RViz 增加洋红色 A 轨迹和绿色 B 轨迹。
+- 支持 Insight3 实际发布的 NV12 图像，直接取亮度面，不做额外 JPEG 或颜色
+  转换。
+
+### 怎么验证的
+
+- 实机 Insight9 临时静止链路生成 499 个三维描述子特征；正式配置仍要求
+  三个有位移或转角的重叠关键帧。
+- Insight3 A 实测 17 个描述子匹配、14 个 PnP 内点、82.35% 内点率和
+  1.149 px 中值重投影误差；A、B 均通过三帧一致性并发布 400 多点历史轨迹。
+- 两条 Path 均为 `frame_id=insight9_map`，对应全局相机 TF 可查询；NV12
+  亮度面、描述子 PointCloud2 往返、80 点合成 PnP 和三帧共识测试通过。
+
+> 本页下方 2026-07-24 的 `feature/markerless-alignment-phase1` 条目只保留为
+> 历史实验记录。该分支和 RTAB-Map 路线已经废弃，不是当前实现或部署依据。
+
 ## 2026-07-27 · 撤销稀疏诊断并改为稠密双目地图
 
 **提交**：`67c7efa`、`aaa05b8`（`feature/insight9-realtime-mapping`）
