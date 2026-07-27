@@ -4,6 +4,28 @@
 
 ---
 
+## 2026-07-27 · Insight3 全局轨迹提升到 20 Hz
+
+**提交**：`c4f9263`（`feature/insight9-realtime-mapping`）
+
+### 为什么
+
+- 两路 Insight3 原始 VIO 实测约 99 Hz，但全局 Path 和相机 TF 只有约 2 Hz，
+  RViz 每约 0.5 秒才更新一次，轨迹呈明显跳动。
+
+### 做了什么
+
+- 全局轨迹仍按 50 ms 间隔采样，Path 和相机 TF 改为可配置的 20 Hz 发布。
+- 状态 JSON 独立保持 2 Hz，避免把诊断负载同步放大十倍。
+- Compose 显式固定 `--path-publish-hz 20`。
+
+### 怎么验证的
+
+- 生产形态的隔离 ROS domain 测试中，A/B Path 稳定发布均为 20.00 Hz；
+  100 帧窗口的帧间隔为 40–62 ms。
+- 两路原始 VIO 现场仍分别约为 99.2 Hz 和 99.1 Hz；Python 编译、Compose
+  校验和差异检查通过。
+
 ## 2026-07-27 · 三相机重定位切换为纯稀疏模式
 
 **提交**：`167cb97`（`feature/insight9-realtime-mapping`）
