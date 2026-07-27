@@ -4,6 +4,25 @@
 
 ---
 
+## 2026-07-27 · 精简 Dashboard runtime 常驻服务
+
+**提交**：`82d22d4`（`feature/insight9-realtime-mapping`）
+
+- mapper 在轻量 status JSON 中发布地图点数，Dashboard 不再接收完整稀疏
+  PointCloud2；同时删除未消费的 `map_version`、Pose 时间戳和 API payload
+  字段。
+- 新增 `dashboard_hand_tracking` 设备能力，只为 Insight9 创建手部订阅；
+  删除 hand box 的 rosbag 回放，保留实时 box 和实时/回放 keypoint，Dashboard
+  自建 ROS 订阅从 28 个降至 18 个。
+- 保留 JPEG 手部叠加，但 worker 从常驻改为首次启用时启动、最后一路关闭后
+  退出，空闲时节省约 40–50 MB RSS。点赞录制和 3D 手骨架继续使用 keypoint。
+- 保留夹爪跟踪，只对有效 open/closed 校准显示开关并分配 ArUco detector；
+  Jetson NX 当前无匹配校准时不再误报可用，Lite-779 的 Insight7 校准与启用
+  路径保持有效。
+- 三套设备 profile 配置生成和 Python 编译通过；实机验证 mapper status、
+  gesture armed、overlay worker 启停、18 个 ROS 订阅和三路相机状态正常；
+  Chromium 加载 `/3d` 返回 200，控制台零错误。
+
 ## 2026-07-27 · 精简 SuperGlue TensorRT 运行镜像
 
 **提交**：`6cb9808`（`feature/insight9-realtime-mapping`）
