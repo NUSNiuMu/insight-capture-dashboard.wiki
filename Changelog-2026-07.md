@@ -4,6 +4,35 @@
 
 ---
 
+## 2026-07-27 · 稀疏三相机推理切换到 TensorRT
+
+**提交**：`e2ab2ae`（`feature/insight9-realtime-mapping`）
+
+### 为什么
+
+- 官方 PyTorch 链路已验证可行，但依赖和推理后端需要永久固化，不能依赖容器内
+  临时安装的 wheel。
+- SuperGlue 全 FP16 对数域最优传输存在明显精度回归，不能为了速度降低三相机
+  重定位可靠性。
+
+### 做了什么
+
+- 固定 NVIDIA 25.04 镜像内已有的 PyTorch、CUDA、ONNX 和 TensorRT 10.9，
+  默认改用 TensorRT；PyTorch 只保留显式排障回退。
+- 首次启动自动从固定官方权重导出 ONNX，在当前 Jetson 编译 SuperPoint FP16
+  和 SuperGlue FP32 引擎，并按 TensorRT/CUDA/SM/参数及 SHA-256 校验。
+- 引擎保存在持久 Docker volume，后续启动直接加载；地图和三条轨迹仍在每次
+  RViz 会话中强制清空重建。
+
+### 怎么验证的
+
+- Orin SM 8.7 上 IPC 健康信息确认 `backend=tensorrt`、TensorRT 10.9.0.34，
+  引擎 manifest 校验通过。
+- 固定平移纹理中 PyTorch/TensorRT 均得到 21 条匹配，其中 19 条完全相同；
+  全 FP16 仅得到 4 条，因此最终保留 SuperGlue FP32。
+- 实时双目样本得到 299 条匹配和 230 个有效三角化点；容器镜像构建、
+  TensorRT 动态形状、非默认 CUDA stream、IPC 及稀疏 mapper 实机链路均通过。
+
 ## 2026-07-27 · Insight3 全局轨迹提升到 20 Hz
 
 **提交**：`c4f9263`（`feature/insight9-realtime-mapping`）
