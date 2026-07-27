@@ -4,6 +4,37 @@
 
 ---
 
+## 2026-07-27 · 固化官方 SuperGlue 并验证 Insight9 在线稀疏建图
+
+**提交**：`585110b`（`feature/insight9-realtime-mapping`）
+
+### 为什么
+
+- JetPack 6.2 没有适合直接装入 dashboard 的官方 NVIDIA PyTorch wheel；
+  临时 ARM wheel 既不可复现，也不能代表 Jetson GPU 实时性能。
+- 需要先用官方 SuperPoint/SuperGlue 验证 Insight9 双目、VIO、三角化和地图
+  生命周期，再决定生产 TensorRT 后端。
+
+### 做了什么
+
+- 新增固定 digest 的 NVIDIA PyTorch 25.04 内部验证镜像，将官方仓库固定到
+  `ddcf11f...`，并把 SuperPoint、indoor/outdoor SuperGlue 权重直接构建进
+  镜像；构建和本地下载入口都校验三份权重 SHA-256。
+- 新增 Unix socket GPU 推理 worker，以及 Insight9 左右红外近时同步、VIO
+  插值、双目几何过滤、多关键帧体素确认、PointCloud2/Path/TF 发布。
+- Compose 通过单独 profile 隔离研究镜像，不进入客户发布；补齐 Fast DDS
+  跨容器共享 IPC 和主动 worker 健康检查。
+
+### 怎么验证的
+
+- Orin、544×640 实时双目上每帧得到 202–211 个匹配和 152–157 个有效
+  三角化点；稳定实时样本推理 284–301 ms，含几何 308–316 ms。
+- 170 个强制诊断关键帧形成 976 个已确认地图点，点云宽度 982，轨迹严格
+  封顶 200 点；dashboard 已跨容器收到 mapper 完整状态。
+- 官方提交和三份权重在最终镜像内复核通过；IPC 报告 PyTorch
+  `2.7.0a0+…nv25.04`、CUDA 12.9、Orin。结论是官方 PyTorch 足以验证数据
+  链，但约 3.2 Hz 未达到稳定 5 Hz，生产化仍需 TensorRT FP16。
+
 ## 2026-07-24 · 修复无标记地图与轨迹在 RViz 中不可见
 
 **提交**：`7666320`（`feature/markerless-alignment-phase1`）
