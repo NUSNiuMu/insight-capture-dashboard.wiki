@@ -4,6 +4,34 @@
 
 ---
 
+## 2026-07-27 · 三相机全局建图接入 3D 网页
+
+**提交**：`e05aa8c`、`a01c0da`（`feature/insight9-realtime-mapping`）
+
+### 做了什么
+
+- `/3d` 直接显示 Insight9 确认后的稀疏地图，以及 Insight9、Insight3 A、
+  Insight3 B 三条全局轨迹，不再要求打开 RViz。
+- 增加三路状态、地图点数、关键帧统计和 **New map** 控制；新建地图会同时
+  清空 mapper、两个 Insight3 的全局校正和三条轨迹。
+- TensorRT worker、mapper 和 localizer 改为 dashboard 的常驻依赖；RViz
+  关闭后不再停止核心服务。
+- 建图在线时只显示三条全局轨迹，隐藏原有局部 VIO 轨迹，避免六条轨迹重复；
+  rosbag 播放或建图离线时自动恢复原轨迹。
+
+### 为什么
+
+- 三相机建图和重定位已经验证可行，需要进入日常网页工作流；全局轨迹与原有
+  局部 VIO 轨迹同时绘制会造成重复，并让 Insight3 未定位前的位置产生歧义。
+
+### 怎么验证的
+
+- 实机 ROS 状态进入 `mapping`，网页收到关键帧、匹配、三角化、地图点和三条
+  Path；HTTP、20 Hz WebSocket 与两个 reset service 均验证通过。
+- Playwright 确认三路状态徽标可见；建图在线时进入单一全局轨迹模式，旧轨迹
+  控制隐藏。验证时网页显示 788 个确认地图点。
+- Python、JavaScript、Compose、Bash 语法及前端构建、差异检查通过。
+
 ## 2026-07-27 · 三相机推理运行时移除 PyTorch
 
 **提交**：`f4930ec`（`feature/insight9-realtime-mapping`）
