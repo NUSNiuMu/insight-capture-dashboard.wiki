@@ -15,8 +15,8 @@ Insight3 的重定位不再把所有修正都固定交给 EKF 缓慢收敛。通
 
 默认阈值：
 
-- 平移差异：`0.50 m`；
-- 旋转差异：`25°`。
+- 平移差异：`0.15 m`；
+- 旋转差异：`10°`。
 
 平移或旋转任一达到阈值即进入直跳模式。差异以当前实际发布的
 `T_map_odom` 为参考，而不是上一次 PnP 观测或 EKF 尚未显示出来的内部目标，
@@ -25,8 +25,8 @@ Insight3 的重定位不再把所有修正都固定交给 EKF 缓慢收敛。通
 阈值可通过以下参数调整：
 
 ```text
---jump-translation-m 0.50
---jump-rotation-deg 25.0
+--jump-translation-m 0.15
+--jump-rotation-deg 10.0
 ```
 
 这两个阈值与三帧共识的 `0.20 m / 12°` 不是同一概念：后者检查连续三次 PnP
@@ -42,7 +42,7 @@ Insight3 的重定位不再把所有修正都固定交给 EKF 缓慢收敛。通
 
 ### `ekf`
 
-新观测小于 `0.50 m` 且 `25°` 时，作为误差状态 EKF 的绝对观测。EKF 更新
+新观测小于 `0.15 m` 且 `10°` 时，作为误差状态 EKF 的绝对观测。EKF 更新
 内部目标，对外校正继续按默认 1 秒时间常数随 100 Hz VIO 渐进收敛，因此没有
 单帧跳变，旧 Path 段继续保留。
 
@@ -59,6 +59,20 @@ Insight3 的重定位不再把所有修正都固定交给 EKF 缓慢收敛。通
 Insight3 A 和 Insight3 B 各自独立判断、计数和重置，任一路直跳不会清除另一
 路相机轨迹。
 
+## 暂时看不到地图时
+
+一旦某路 Insight3 完成过首次全局定位，`T_map_odom` 就会保留。相机转向没有
+建图的区域、当前帧 PnP 匹配不足时：
+
+1. 状态切换为 `tracking_mode=vio_only`，但 `localized` 继续保持 `true`；
+2. 继续用最后的 EKF 校正乘以最新设备 VIO，以 50 Hz 发布全局 Pose；
+3. Path 继续随 VIO 增长，Dashboard 模型和轨迹不会因为 PnP 暂时失败而隐藏；
+4. 再次看到已建图区域后恢复 `map_matched`，由新的三帧 PnP 共识校准累计漂移。
+
+全局 Pose 发布直接使用已解析的双目中心外参，不再依赖 Path 重建器是否已经
+缓存该外参。只有从未取得全局定位、New map/VIO 时间戳复位清除了校正，或者
+设备 VIO 本身停止发布时，才没有可以继续外推的全局 Pose。
+
 ## 状态诊断
 
 `/insight_global/insight3_a/status` 和
@@ -69,6 +83,8 @@ Insight3 A 和 Insight3 B 各自独立判断、计数和重置，任一路直跳
 - `correction_rotation_deg`：对应旋转差；
 - `hard_relocalizations`：本次地图会话累计直跳次数；
 - `jump_translation_m`、`jump_rotation_deg`：当前生效阈值。
+- `tracking_mode`：`map_matched`、`vio_only`、`verifying` 或
+  `unlocalized`。
 
 发生直跳时 localizer 同时记录 warning：
 
@@ -84,10 +100,11 @@ New map 或设备 VIO 时间戳复位会清空 EKF、共识、Path 和直跳计�
 
 - `0.10 m / 5°` 进入 `ekf`，观测到达当帧对外校正不跳，后续逐步收敛；
 - `0.80 m` 进入 `jump`，内部目标和对外校正立即等于新观测；
-- 单独超过 `25°` 同样进入 `jump`；
+- 单独超过 `10°` 同样进入 `jump`；
 - 直跳后协方差清零。
+- 没有新 PnP 观测时，已有校正保持不变。
 
-实机 localizer 已正常加载，两路状态均发布 `0.50 m / 25°` 生效阈值，图像、
+实机 localizer 已正常加载，两路状态均发布 `0.15 m / 10°` 生效阈值，图像、
 地图和 SuperPoint 推理链路正常。现场相机尚未实际执行“大幅飞走、重新对准
 地图并连续三帧定位”的动作，仍需用真实操作确认直跳时机和阈值是否符合使用
 体验。

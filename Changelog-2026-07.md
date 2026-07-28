@@ -4,6 +4,39 @@
 
 ---
 
+## 2026-07-28 · Insight3 未建图区继续按 VIO 显示并收紧直跳阈值
+
+**提交**：`11dd081`（`feature/insight9-realtime-mapping`）
+
+### 做了什么
+
+- Insight3 自适应直跳阈值从 `0.50 m / 25°` 调整为 `0.15 m / 10°`；三帧
+  PnP 共识、内点和重投影验证门槛保持不变。
+- 已经取得全局校正后，当前图像看不到已建图特征时明确进入 `vio_only`：
+  保留 EKF 的 `T_map_odom`，继续用设备 VIO 发布 50 Hz 全局 Pose 和轨迹，
+  `localized` 保持 true。
+- 全局 Pose 发布改为直接使用已解析的双目中心外参，不再依赖 Path 重建器的
+  内部外参缓存；PnP 异常时状态仍保留是否已有全局校正。
+- 增加 `tracking_mode=map_matched/vio_only/verifying/unlocalized`，区分
+  “当前看见地图”和“暂时只靠 VIO”，避免把暂时失配表达成定位消失。
+
+### 为什么
+
+- EKF 本身在 PnP 暂时失败时不会清除校正，但全局 Pose 发布与 Path 内部状态
+  存在不必要耦合，前端超过 2 秒收不到全局 Pose 会直接把模型标为 hidden。
+- 重定位的职责是周期性校准 VIO，不应要求 Insight3 始终看着已经建图的区域；
+  暂时离开地图覆盖范围时仍应保持连续轨迹。
+
+### 怎么验证的
+
+- 合成检查确认默认阈值为 `0.15 m / 10°`，小修正走 EKF，大修正直跳；连续
+  300 个无重定位观测的 predict 周期中已有校正保持不变。
+- Python 编译和差异检查通过；实机 localizer 正常启动，两路状态均返回
+  `jump_translation_m=0.15`、`jump_rotation_deg=10.0` 和
+  `tracking_mode=unlocalized`。
+- 当前服务重启后尚未重新获得首次定位，因此还需现场先完成三帧定位，再把相机
+  转向未建图区，确认 `vio_only` 下 Dashboard 连续显示超过 2 秒。
+
 ## 2026-07-28 · Insight3 重定位按漂移幅度选择直跳或 EKF
 
 **提交**：`689a076`（`feature/insight9-realtime-mapping`）
