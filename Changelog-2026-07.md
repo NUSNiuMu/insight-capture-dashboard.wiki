@@ -4,6 +4,43 @@
 
 ---
 
+## 2026-07-28 · Insight9 建图增加历史地标回环与连续漂移修正
+
+**提交**：`13f276a`（`feature/insight9-realtime-mapping`）
+
+### 做了什么
+
+- Insight9 每两个建图关键帧复用左目 SuperPoint 描述子，匹配至少 30 个
+  关键帧以前建立的历史三维地标；通过双向最近邻、ratio test、PnP-RANSAC、
+  内点率、图像网格覆盖和连续三帧一致性确认回环。
+- 新增以 `T_map_odom` 为状态的误差状态 EKF。设备原始 VIO 不写回；接受回环
+  后，实时 Pose、最近 200 点 Path 和 TF 按 0.75 秒时间常数平滑收敛，新地图点
+  使用 EKF 目标写入，避免显示平滑期间污染体素地图。
+- 状态消息和 Dashboard 增加回环检查、拒绝原因、确认进度和累计接受次数；
+  VIO reset 会同步清理地图、路径、回环共识和 EKF 状态。
+- mapper 退出改用幂等 `rclpy.try_shutdown()`，消除 Docker 重启时重复
+  shutdown 的 traceback。
+
+### 为什么
+
+- 此前只有 Insight3 会在 Insight9 三维地图中重定位；Insight9 直接把自身 VIO
+  当作全局地图位姿，长时间漂移后没有任何历史绝对约束把相机拉回。
+- 连续局部帧非常相似，必须排除近期建立的地标并进行多层几何与时间一致性
+  验证，避免把正常跟踪或重复纹理误判成回环。
+- 直接替换 `T_map_odom` 会让 Dashboard 模型和轨迹单帧跳变，因此把地图目标
+  更新和可视输出平滑分开。
+
+### 怎么验证的
+
+- 合成 48 个 2D–3D 对应点和人为 VIO 漂移，PnP 恢复的 `T_map_odom` 与真值
+  一致；同时覆盖历史地标窗口、三帧共识、EKF 目标更新和 0.75 秒渐进收敛。
+- Python 编译、前端构建和差异检查通过；实机 mapper 正常处理 544x640
+  Insight9 双目输入，状态 API 返回 `loop_checked` / `loop_closures`。
+- 连续两次 Docker 重启无 traceback；New map 同步重置 mapper 和两路
+  Insight3 localizer；无头 Chromium 显示 `loops 0` 和三路在线状态。
+- 现场相机未实际移动成闭环；小闭环、长闭环、重复纹理和无回环序列仍列为
+  下一轮真实数据验收，当前不宣称已得到实测闭环精度。
+
 ## 2026-07-28 · 手势录制改为 Settings 开关并默认关闭
 
 **提交**：`968536f`（`feature/insight9-realtime-mapping`）
