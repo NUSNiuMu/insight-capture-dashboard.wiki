@@ -4,6 +4,40 @@
 
 ---
 
+## 2026-07-28 · Insight3 重定位按漂移幅度选择直跳或 EKF
+
+**提交**：`689a076`（`feature/insight9-realtime-mapping`）
+
+### 做了什么
+
+- 两路 Insight3 的三帧 PnP 共识通过后，不再固定把所有后续修正都交给 EKF；
+  新观测相对当前对外 `T_map_odom` 小于 `0.50 m` 且 `25°` 时继续平滑融合，
+  任一达到阈值时立即重置 EKF 内部目标和对外校正。
+- 大幅漂移直跳时清空旧 Path 段，只从找回后的当前点继续画轨迹，避免飞走位置
+  和正确位置之间出现跨空间长线；Insight3 A/B 独立处理。
+- 增加 `correction_mode`、修正平移/旋转差、累计直跳次数和当前阈值诊断；
+  阈值可通过 `--jump-translation-m`、`--jump-rotation-deg` 调整。
+- 把大小修正决策拆为可独立验证的 `AdaptiveRelocalizationPolicy`，EKF 增加
+  显式 `reinitialize()`，避免在 localizer 中拼接内部状态。
+
+### 为什么
+
+- 正常厘米级漂移直接跳回会影响观察和采集连续性，适合保留 EKF 平滑。
+- 相机已经飞走几十厘米甚至更多时，继续按 1 秒时间常数缓慢收敛会让错误全局
+  位置持续存在；可靠 PnP 找回后应立即恢复。
+- 分流仍位于三帧共识之后，不能为了更快跳回而绕过几何验证。
+
+### 怎么验证的
+
+- 合成检查确认 `0.10 m / 5°` 进入 `ekf` 且观测到达当帧不跳；`0.80 m`
+  或单独超过 `25°` 进入 `jump`，对外校正立即等于新观测且协方差清零。
+- Python 编译和差异检查通过；实机 localizer、两路 Insight3 图像、2010 个
+  地图特征及 SuperPoint 推理链路正常。
+- 两路状态均返回 `jump_translation_m=0.5`、`jump_rotation_deg=25.0`、
+  `hard_relocalizations=0`。
+- 尚未实际移动相机完成飞走再找回，真实直跳时机、视觉体验和最终阈值仍需现场
+  动作验收。
+
 ## 2026-07-28 · Insight9 建图增加历史地标回环与连续漂移修正
 
 **提交**：`13f276a`（`feature/insight9-realtime-mapping`）

@@ -17,6 +17,7 @@
 - [CLAUDE.md 工作须知](CLAUDE-md工作须知) — 其他设备用 Claude Code 开发时下载到项目根目录
 - [部署与发布手册](部署与发布手册) — 开发者打包 / 使用者升级 / 全新设备部署，含使用者路径的 JetPack/docker/nvidia-container-runtime 前置条件核对命令，镜像自仓库 `docs/DEPLOYMENT.md`
 - [Insight9 建图回环检测](Insight9-建图回环检测) — 历史地标 PnP、三帧共识、`map -> odom` EKF 平滑与当前边界
+- [Insight3 自适应重定位](Insight3-自适应重定位) — 大漂移立即跳回、小漂移 EKF 平滑及可调阈值
 
 ## 设备与部署对照
 
