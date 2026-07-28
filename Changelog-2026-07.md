@@ -4,6 +4,40 @@
 
 ---
 
+## 2026-07-28 · 手势录制改为 Settings 开关并默认关闭
+
+**提交**：`968536f`（`feature/insight9-realtime-mapping`）
+
+### 做了什么
+
+- Settings 页面增加全局 **Gesture recording** 开关，调用独立设置 API 即时
+  开启或关闭双手点赞录制，不需要重启后端。
+- 关闭时不创建/保留手势命令 worker，也不处理新的手势快照；关闭开关不会
+  停止网页手动录制或已经开始的录制，避免设置操作造成数据丢失。
+- Jetson NX、Lite、Lite-779 三套 profile 均明确改为默认关闭；Recording 页
+  继续显示 disabled/armed/recording 状态。
+- 补充重定位精度说明：区分 PnP 像素重投影误差、EKF 创新和绝对真值误差，
+  给出平移/旋转误差以及中位数、RMSE、P95 的正式评估方法。
+
+### 为什么
+
+- 手势录制此前由 Jetson NX profile 默认开启，容易在日常操作中被无意触发；
+  显式开关让用户在需要时主动启用。
+- 3 px PnP 门槛和 EKF 的 `0.10 m / 3°` 观测噪声都是筛选/滤波参数，不能被
+  误解成系统已经测得的绝对定位精度。
+
+### 怎么验证的
+
+- controller 生命周期检查确认默认关闭时无 worker，开启进入 armed，关闭退出
+  worker 且不触发录制。
+- 实机 Dashboard 重启后 Settings 与 Recording API 均返回 disabled；实际
+  开启、关闭一次分别得到 armed、disabled，全程 `recording=false`，缺少
+  `enabled` 的请求返回 400。
+- 无头 Chromium 成功加载 Settings 并绑定开关；Python `compileall`、三套
+  profile JSON、前端构建、Compose 配置和差异检查通过。
+- 当前两路最近一次 EKF 创新约为 6.8/6.1 mm、0.529°/0.443°；仅记录为
+  VIO 与重定位的一致性，未将其宣称为外部真值精度。
+
 ## 2026-07-28 · Insight9 全局输出统一改为双目中心位姿
 
 **提交**：`00c078e`（`feature/insight9-realtime-mapping`）
