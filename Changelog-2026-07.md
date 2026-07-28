@@ -4,6 +4,42 @@
 
 ---
 
+## 2026-07-28 · Insight3 重定位改用 EKF 连续融合并发布双目中心位姿
+
+**提交**：`55db745`（`feature/insight9-realtime-mapping`）
+
+### 做了什么
+
+- 为 `insight3_a`、`insight3_b` 各自增加独立的误差状态 EKF，状态为
+  `T_map_odom`。第一次三帧一致重定位直接初始化到真实全局位置；后续重定位
+  作为绝对观测更新 EKF，不再直接替换当前全局修正。
+- VIO 继续提供 100 Hz 连续运动和过程不确定度；EKF 后验修正按默认 1 秒时间
+  常数随后续 VIO 帧注入，避免低频重定位造成单帧位置或朝向跳变。历史轨迹
+  不回写、不清空，新轨迹从当前状态连续收敛。
+- PnP 仍在左目光学坐标系计算；发布前从设备静态 TF 读取
+  `camera_left -> camera_right`，取两光心中点并保持左目朝向。Insight3 的
+  Pose、Path、Dashboard 模型和 TF 现在统一表示双目中心。
+- TF child frame 改为 `insight3_a_global_camera_center` 和
+  `insight3_b_global_camera_center`；状态增加 EKF 创新量、协方差、
+  `center_extrinsic_ready` 和 `pose_frame` 诊断字段。
+
+### 为什么
+
+- 原实现接受新的全局校正后直接切换 `T_map_odom`，达到阈值时还会清空旧轨迹，
+  前端模型表现为明显跳变。
+- 原全局 Pose 的锚点是左目光心，而前端模型代表整个 Insight3 设备；使用左右
+  目中点作为统一锚点后，模型、轨迹和 TF 的物理语义一致。
+
+### 怎么验证的
+
+- EKF 数值检查覆盖首次精确初始化、后续观测当帧不跳、按 VIO 帧平滑收敛和
+  VIO reset 后重新初始化；双目中心检查覆盖三维基线取半及非法齐次矩阵拒绝。
+- Python `compileall`、`docker compose config --quiet` 和差异检查通过。
+- 实机 localizer 成功从静态 TF 解析 Insight3 A/B 的 34.7 mm、35.4 mm 基线；
+  两路 ROS 状态均为 `localized`、`ekf_initialized=true`，历史与发布 Path
+  均达到 200 点，`pose_frame` 分别为对应的
+  `*_global_camera_center`。
+
 ## 2026-07-27 · 修复失效的原始图像解码调用 + Dashboard 死代码大扫除
 
 **提交**：`b3bb931`（`feature/insight9-realtime-mapping`）
