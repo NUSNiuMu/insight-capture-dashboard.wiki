@@ -4,6 +4,34 @@
 
 ---
 
+## 2026-07-28 · Insight9 全局输出统一改为双目中心位姿
+
+**提交**：`00c078e`（`feature/insight9-realtime-mapping`）
+
+### 做了什么
+
+- Insight9 稀疏建图、三角化、关键帧判断和地图点仍保持在左目光学坐标系，
+  不改变已有地图几何和 Insight3 PnP 的参考系。
+- 高率 Pose、200 点 Path、Dashboard 头部模型和 TF 发布前，改用设备静态 TF
+  的 `camera_left -> camera_right` 平移中点；中心姿态沿用左目。
+- TF child frame 从 `insight9_mapping_camera_left` 改为
+  `insight9_mapping_camera_center`，状态增加 `center_extrinsic_ready` 和
+  `pose_frame`，便于现场确认输出语义。
+
+### 为什么
+
+- Insight3 已统一使用双目中心作为设备模型和轨迹锚点；Insight9 若继续以左目
+  光心发布，三个设备的 Pose、模型、Path 和 TF 物理语义不一致。
+- 只在输出边界转换可以避免影响现有左目三角化、稀疏地图和跨相机重定位结果。
+
+### 怎么验证的
+
+- Python `compileall`、Compose 配置、差异检查和三维基线取半数值检查通过。
+- 确认当前未在录制后只重启 sparse mapper；实机从静态 TF 解析出 100.2 mm
+  Insight9 双目基线。
+- `/insight9_sparse_map/status` 返回 `center_extrinsic_ready=true`、
+  `pose_frame=insight9_mapping_camera_center`，50 Hz Pose 话题恢复正常输出。
+
 ## 2026-07-28 · Insight3 重定位改用 EKF 连续融合并发布双目中心位姿
 
 **提交**：`55db745`（`feature/insight9-realtime-mapping`）
