@@ -4,6 +4,32 @@
 
 ---
 
+## 2026-07-29 · Hand pose 使用真实帧进度并静默 MANO 固定提示
+
+**提交**：`326e244`（`main`）
+
+### 做了什么
+
+- MediaPipe 与 WiLoR 从 rosbag connection 元数据读取目标图像 topic 的
+  `msgcount`，逐帧向后端上报“已处理、已检出、总帧数”。
+- Hand pose 页面删除原先 20%–70% 往返的动画进度，改为
+  `processed_frames / total_frames` 的真实百分比，并显示已处理/总帧数。
+- WiLoR 初始化只过滤 MANO 标准模型“仅 10 个 shape coefficients”的已知
+  无害提示；其他日志、警告和错误继续保留。
+
+### 为什么
+
+- 原进度条与任务实际处理量无关，长任务中会反复前进和后退。MANO 的 10 个
+  shape 参数是 WiLoR 预期的手型参数，不表示只有 10 个关键点，持续显示容易
+  被误认为模型不完整。
+
+### 怎么验证的
+
+- 真实 rosbag 的 MediaPipe 5 帧任务依次上报 0/5 至 5/5，并以 5/5 完成。
+- 无头 Chromium 模拟 25/100 状态时显示 `25.0%`，进度条宽度为 25%，页面无
+  console error；Dashboard API 已返回 `total_frames` 字段。
+- 精确过滤测试确认只删除 MANO 固定文本，其他输出不受影响。
+
 ## 2026-07-29 · WiLoR mini 离线运行时进入 Dashboard 镜像
 
 **提交**：`5ee5861`（`main`）
