@@ -4,6 +4,81 @@
 
 ---
 
+## 2026-07-29 · WiLoR mini 离线运行时进入 Dashboard 镜像
+
+**提交**：`5ee5861`（`main`）
+
+### 做了什么
+
+- 在 `insight-dashboard` 镜像内固定 WiLoR mini 源码和模型版本，内置四个推理
+  所需模型文件，设备离线时也能直接使用相机坐标手部姿态提取。
+- 只安装 Jetson 推理必要的 PyTorch、CUDA/cuDNN 和 Python 运行依赖；移除
+  PyTorch 开发文件，并排除 `timm`、`skimage`、`huggingface_hub`、`polars`、
+  `thop`、`pandas`、`seaborn` 等训练/demo 或未使用依赖。
+- 改为 mmap + CPU 映射的低内存 checkpoint 加载，避免 8GB Jetson 在加载
+  2.56GB checkpoint 时被 OOM killer 终止；关闭 Ultralytics 自动补装和模型
+  运行时下载。
+- WiLoR 能力检查现在同时验证 Python 运行时和四个模型文件，模型目录显式传给
+  提取进程；Dockerfile 将固定大层放在源码 COPY 前，普通源码改动可复用缓存。
+
+### 为什么
+
+- 原先 WiLoR 只在手工安装研究环境中可用，发布镜像会显示不可用；直接安装其
+  完整依赖又会带入大量训练、可视化和下载组件，并在现场设备上出现内存不足。
+
+### 怎么验证的
+
+- 全新 `docker compose build insight-dashboard` 成功；最终镜像 5.81GB，其中
+  WiLoR 固定模型层 2.62GB。相同 Dockerfile 的缓存构建实测 5 秒。
+- 最终容器内 CUDA 12.6 在 Orin 可用，API 返回 `wilor.available=true`，上述
+  非必要包检查均未安装。
+- 用真实 rosbag 连续提取 10 帧成功，10 帧均检测到左右手，共生成 20 个手部
+  姿态结果；未发生 OOM，也未触发运行时安装或模型下载。
+
+## 2026-07-29 · Insight9 建图/Insight3 重定位纳入 v2.0.0 客户发布
+
+**提交**：`feature/insight9-realtime-mapping`（合并进 `main`，`v2.0.0`）
+
+### 做了什么
+
+- Magic Leap SuperPoint/SuperGlue 的商用/再分发用途已确认，移除
+  `docker-compose.yml`、`Dockerfile.superglue-validation`、
+  `docs/INSIGHT9_SPARSE_MAPPING.md` 三处"仅内部验证、禁止进客户镜像"的措辞。
+- `deploy/docker-compose.yml` 新增 `superglue-inference`、
+  `insight9-sparse-mapper`、`insight3-global-localizer` 三个服务（按客户
+  compose 风格调整：不挂源码，镜像跟随 `INSIGHT_VERSION`），新增
+  `superglue-ipc`/`superglue-engines` 具名 volume（后者让 TensorRT 引擎编译
+  结果跨升级持久化），并给 `insight-dashboard` 补上此前缺失的 `ipc: host`
+  （建图三容器共享 Fast DDS transport所需）。
+- `scripts/build_release.sh` 新增构建并保存 `insight-superglue-validation:25.04`
+  镜像到同一个镜像 tar；`update.sh` 现有的镜像名过滤逻辑本来就只匹配
+  `insight-dashboard:` 前缀，两镜像同包无需改动。
+- `insight9-dense-mapper`、`insight9-mapping-rviz`（内部调试用离线密集建图/
+  RViz 可视化，`profiles: [mapping-validation]`）保持仅内部开发机可用，不进
+  客户包。
+- 本次发布把这条领先 `main` 约 40 个 commit 的分支（Insight9 建图、Insight3
+  全局重定位、手势录制开关、离线手部姿态工作区等）整体推进为新 `main`；旧
+  `main` 备份为 `main-backup-2026-07-29`。
+
+### 为什么
+
+- 这条分支已经把旧的 AprilTag 在线对齐整体移除（`c481212`），建图/重定位是
+  唯一在线校准源；此前的"仅内部验证"限制若不解除，客户发布镜像将完全没有
+  空间校准能力。
+
+### 怎么验证的
+
+- `docker compose -f deploy/docker-compose.yml config`（带 `INSIGHT_VERSION`
+  占位）和 `bash -n scripts/build_release.sh` 均通过。
+- 现场设备（dev 机）建图栈已连续运行：`superglue-inference` healthy，
+  `insight9-sparse-mapper`/`insight3-global-localizer`/`insight-dashboard`
+  均 Up；`/api/mapping` 返回真实数据（703 个地图点，两路 Insight3
+  `calibration_ready`/`localized` 均为 true）。
+- Playwright 无头检查 3d / recording / bags / scoring / handpose / settings
+  六个关键页面均无 console 报错（3d 页面另用 `wait_until="load"` 单独复核，
+  排除持续 WebSocket 流导致的 `networkidle` 误判超时）。
+- 确认无正在进行的录制后才做以上检查，未中断现场采集。
+
 ## 2026-07-28 · Insight3 未建图区继续按 VIO 显示并收紧直跳阈值
 
 **提交**：`11dd081`（`feature/insight9-realtime-mapping`）
