@@ -4,6 +4,37 @@
 
 ---
 
+## 2026-07-29 · v2.0.2：Dockerfile 拆分 runtime/dev，客户镜像去掉调试用 Chromium
+
+**提交**：`main`（`v2.0.2`，`b1729a0`）
+
+### 做了什么
+
+- `docker history` 核对镜像构成时发现 Playwright headless Chromium（1.32GB）
+  是 Dockerfile 自己注释里明确写的"不再是设备端 kiosk，只用于开发时无头页面
+  验证"——但之前单一 stage 的 Dockerfile 会把它无条件打进包括客户发布镜像在内
+  的每一次构建。
+- 把最终 stage 拆成 `runtime`（不含 Chromium）和 `dev`（`runtime` 基础上加
+  Playwright/Chromium）两个 target。根目录开发 `docker-compose.yml` 默认构建
+  `target: dev`；`scripts/build_release.sh` 改为显式 `--target runtime`。
+
+### 为什么
+
+- 客户从来用不到这层调试工具（真正的设备端 kiosk 是 Firefox，见同一份
+  Dockerfile 里的说明），没必要跟着镜像一起分发。
+
+### 怎么验证的
+
+- `runtime`/`dev` 两个 target 分别全新构建成功；`runtime` 镜像内确认
+  `playwright` 包和 `/opt/pw-browsers` 都不存在，`/opt/firefox/firefox` 仍在，
+  应用模块可正常 import；`dev` 镜像内确认 `playwright`
+  包和 chromium/chromium_headless_shell 仍然存在。
+- 未压缩镜像从 15.5GB 降到 13.7GB；`build_release.sh v2.0.2` 产出的镜像 tar
+  从 v2.0.1 的 6.1G 降到 5.7G，`manifest.json` 确认两个镜像都在同一个 tar 里，
+  实际 `docker run` 核对客户镜像内确无 Chromium、Firefox 仍在。
+
+---
+
 ## 2026-07-29 · Hand pose 结果视角与加载选择修复
 
 **提交**：`968a51b`（`main`）
