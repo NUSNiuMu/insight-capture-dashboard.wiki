@@ -4,6 +4,43 @@
 
 ---
 
+## 2026-07-29 · Firefox ESR 140 + NVDEC 原分辨率三路解码 POC
+
+### 做了什么
+
+- 在隔离容器中安装 NVIDIA Jetson FFmpeg 4.4.2，并用
+  `h264_nvv4l2dec` 验证 `/dev/v4l2-nvdec` 可以实际完成 H.264 硬解。
+- 使用 Firefox ESR 140.13.0esr 加载 NVIDIA FFmpeg；对临时 FFmpeg 源码做了两处
+  POC 修改：H.264 默认优先选择 `h264_nvv4l2dec`，以及在取帧前补齐
+  width/height/pixel format。
+- 保持发布原分辨率不变：Insight3 两路 544×640，Insight9 一路 1088×1920。
+
+### 为什么
+
+- 正式 Firefox 152 当前通过软件解码 H.264，需要验证 Jetson NVDEC 能否被 Firefox
+  的 WebRTC/RDD 路径真正使用，以及硬解是否能解决三路视频与 Babylon 3D 同屏时
+  `presented` 长期不到 20 fps 的问题。
+
+### 怎么验证的
+
+- 关闭 RDD 沙箱做诊断时，三路日志均明确选择
+  `codec h264_nvv4l2dec`，浏览器解码吞吐完整跟上约 20/20/30 fps。
+- 关闭详细日志后的三轮页面采样，Insight3 A 的 presented 为
+  13.36/16.82/15.96 fps，Insight3 B 为 15.14/14.88/18.08 fps，
+  Insight9 为 16.88/15.24/18.21 fps；硬解没有把最终呈现稳定提升到 20 fps。
+- 同场景进程快照中 Firefox parent/RDD/content 约为
+  89.8%/38.7%/36.1% CPU，RDD 仍有明显的帧拷贝开销；Jetson 总体 CPU
+  各核约 67%–87%，GR3D 约 11%–95%，说明剩余卡点主要在浏览器合成/3D GPU
+  竞争和硬解输出到 Firefox 的内存拷贝，而不是 H.264 解码吞吐。
+- 开启 RDD 沙箱后稳定复现 broker 拒绝：
+  `open /dev/v4l2-nvdec`（`errno -13`），三路解码为 0。因此不能以
+  `MOZ_DISABLE_RDD_SANDBOX=1` 作为产品方案；正式化至少需要自编 Firefox ESR，
+  在 aarch64 Tegra RDD broker policy 中允许 `/dev/v4l2-nvdec`，再做安全与性能回归。
+- 测试 Firefox 和临时容器均已停止并删除，正式 dashboard 未中断；本次 POC
+  未修改主仓库代码。
+
+---
+
 ## 2026-07-29 · 增加 WebRTC 端到端帧率统计
 
 **提交**：`6787fd2`（`main`）
