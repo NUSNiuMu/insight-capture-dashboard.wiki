@@ -4,6 +4,30 @@
 
 ---
 
+## 2026-07-29 · v2.0.1：客户镜像补上 WiLoR 离线手部姿态模型
+
+**提交**：`main`（`v2.0.1`，含 `5ee5861`/`9391393`/`326e244`/`13d4213`）
+
+### 做了什么
+
+- `v2.0.0` 打包时 `main` 上还没有 WiLoR 打包相关的提交，构建出的镜像只含
+  MediaPipe 手部模型，不含 WiLoR/MANO；这几个提交合并后重新打包为 `v2.0.1`，
+  镜像现在同时包含 MediaPipe 和 WiLoR 两条离线手部姿态提取路径。
+- 清理 `docs/USAGE.md`、`docs/DEPLOYMENT.md` 里遗留的"WiLoR 模型仅限研究用途，
+  发布或商用前需单独确认模型与数据许可"提示。
+
+### 怎么验证的
+
+- `docker run insight-dashboard:v2.0.1` 内核对
+  `/opt/insight/models/wilor/pretrained_models/` 下四个文件（
+  `wilor_final.ckpt`/`detector.pt`/`MANO_RIGHT.pkl`/`mano_mean_params.npz`）
+  均存在，`wilor_mini` 包可正常 import；MediaPipe 模型同样存在。
+- `manifest.json` 确认镜像 tar 内 `insight-dashboard:v2.0.1` 与
+  `insight-superglue-validation:25.04` 均已打包，tar 体积从 `v2.0.0` 的 2.1G
+  增至 6.1G（新增 WiLoR 权重 + PyTorch/CUDA 运行时）。
+
+---
+
 ## 2026-07-29 · Hand pose 使用真实帧进度并静默 MANO 固定提示
 
 **提交**：`326e244`（`main`）
