@@ -4,6 +4,34 @@
 
 ---
 
+## 2026-07-29 · 增加 WebRTC 端到端帧率统计
+
+**提交**：`6787fd2`（`main`）
+
+### 做了什么
+
+- 每路相机新增源输入、主进程处理、最新帧队列覆盖、IPC 发送、worker 接收、
+  `appsrc` 接收、H.264 编码输出的累计计数和阶段 fps。
+- 浏览器每秒通过 `RTCPeerConnection.getStats()` 采集接收、解码、丢帧、
+  packet loss 和 jitter，并保留现有实际呈现帧率。
+- 鼠标悬停相机卡片的 fps 数字可查看完整链路；后端原始数据同时放进
+  `/api/cameras` 的 `webrtc_stats`。
+
+### 为什么
+
+- 仅比较 ROS 接收帧率和页面呈现帧率无法区分主进程覆盖、IPC、硬编码、
+  网络、浏览器解码或合成丢帧，需要逐段速率才能对症优化。
+
+### 怎么验证的
+
+- 三路真实 viewer 稳定采样：Insight3 A/B 的
+  `source → IPC → appsrc → encoded` 均约 20 fps，Insight9 均约 30 fps；
+  worker 限频、caps 不匹配和 `appsrc` 失败均为 0。
+- Python/JavaScript 语法、前端构建、差异检查和合成 session 计数测试通过；
+  重启并刷新 kiosk 后三路 WebRTC 会话均恢复。
+
+---
+
 ## 2026-07-29 · 修复 30 fps WebRTC 预览隔帧降速
 
 **提交**：`0fe1d92`（`main`）
