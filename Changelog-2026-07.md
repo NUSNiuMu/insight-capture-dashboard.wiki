@@ -35,6 +35,38 @@
 
 ---
 
+## 2026-07-29 · Hand pose 移除 MediaPipe，仅支持 WiLoR
+
+**提交**：`0652378`（`main`）
+
+### 做了什么
+
+- Hand pose 页面删除方法选择，固定使用 WiLoR 相机坐标 3D；能力提示、提取请求
+  和 Saved result 列表均改为 WiLoR-only。
+- 后端支持方法集合只保留 `wilor`，删除 MediaPipe extractor、模型发现、
+  启动分支和 hand-relative 稳定逻辑；旧 `method=mediapipe` 请求现在返回 400。
+- 发布镜像删除 `mediapipe` Python 包、其四个显式配套依赖，以及
+  `hand_landmarker.task` 模型下载和校验层。
+- 更新使用说明与项目结构文档。已有 `outputs/handpose/*/mediapipe/` 历史文件
+  不主动删除，但不会再被 API 列出或读取。
+
+### 为什么
+
+- 当前 MediaPipe hand-relative 结果质量无法满足产品使用要求，继续暴露该方法
+  会造成用户误选，也让发布镜像保留无效运行时和模型。
+
+### 怎么验证的
+
+- 重启空闲 Dashboard 后，`/api/handpose/capabilities` 仅返回 `wilor`，
+  `/api/handpose/status` 的结果列表仅含 WiLoR；MediaPipe result 请求返回
+  HTTP 400 `Unknown hand-pose method`。
+- 1600×1000 无头 Chromium 页面只显示 WiLoR 状态和 rosbag 选择，不再有方法
+  下拉框。
+- 前端构建、Python/JavaScript 语法、Compose 配置、Dockerfile
+  `docker build --check --target runtime` 和差异检查均通过。
+
+---
+
 ## 2026-07-29 · Hand pose 固定播放视野并稳定左右手身份
 
 **提交**：`647c276`（`main`）
