@@ -4,6 +4,34 @@
 
 ---
 
+## 2026-08-03 · 定义双臂 UMI TCP 坐标系
+
+**提交**：`a0b3d17`（`feat/left-right-tcp-frames`）
+
+### 做了什么
+
+- 固定右手 `right_tcp` 和左手 `left_tcp`，原点为两指尖接触面中点。
+- 左右手使用相同的右手坐标系，不做镜像：`+X` 为画面向右/开合轴，
+  `+Y` 为画面向下，`+Z` 为相机指向指尖/接近方向。
+- Jetson NX、Lite 和 Lite 779 的手部相机均在 profile 中通过
+  `tcp_frame_id` 显式映射 TCP；手别以 `teleop_role` 为准。
+- 明确 `T_map_tcp = T_map_camera_center * T_camera_center_tcp`。实物标定前
+  不发布占位 TCP TF。
+
+### 为什么
+
+- 后续需把 TCP pose、夹爪开合和三路图像对齐为 20 Hz 双臂 UMI 数据；
+  先固定原点、轴向、手别和变换方向，可避免左右镜像或变换取逆。
+- Insight3/Insight7 的实际机械尺寸未标定，不应直接复用 UMI GoPro 参数。
+
+### 怎么验证的
+
+- 用仓库 `camera_setup.py` 实际加载全部 3 个设备 profile。
+- 断言每个 profile 都恰好将 `right_hand` 映射到 `right_tcp`、
+  `left_hand` 映射到 `left_tcp`；`git diff --check` 通过。
+
+---
+
 ## 2026-08-03 · 3D 页面渲染合成开销优化
 
 **提交**：`75b1b33`、`9030580`、`61713f8`（`main`）
