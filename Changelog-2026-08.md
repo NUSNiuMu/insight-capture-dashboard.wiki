@@ -4,6 +4,35 @@
 
 ---
 
+## 2026-08-03 · 3D 页面渲染合成开销优化
+
+**提交**：`75b1b33`、`9030580`、`61713f8`（`main`）
+
+### 做了什么
+
+- Babylon Engine 关闭 antialias 和 stencil；默认 `hardwareScalingLevel` 从
+  1.4 提到 1.8（采集模式仍为 2.0），常量化命名。
+- 相机面板旋转角为 0 时不再设置 `--camera-rotation` CSS 变量，避免多余的
+  transform 合成层。
+- 3D 页面下的状态面板、图例、相机浮层去掉 `box-shadow`/`backdrop-filter`
+  毛玻璃效果，改用更不透明的纯色背景。
+- 精简 UMI 双臂叠衣服数采计划文档为 9 行待办清单；删除已过时的 Insight3
+  全局定位建图验证文档。
+
+### 为什么
+
+- 3D 页面渲染合成（尤其 backdrop-filter 模糊）在采集时占用较多 GPU，抗
+  锯齿、模板缓冲对当前场景视觉收益不大，属于可去掉的合成开销。
+
+### 怎么验证的
+
+- `node web_dashboard/build.js` 重新构建 `dist`，与手写改动逐文件一致。
+- 真实 kiosk（容器内 Firefox，非 headless）加载 `/3d`：相机墙三路面板、
+  HUD 面板（ROSBAG PLAYBACK / GLOBAL SPARSE MAPPING / 图例）、网格场景均
+  正常渲染，浮层为不透明纯色背景，无与本次改动相关的控制台报错。
+
+---
+
 ## 2026-08-03 · Insight3 全局重定位屏蔽夹爪静态区域
 
 **提交**：`13fdafc`（`main`）
