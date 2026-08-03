@@ -4,6 +4,25 @@
 
 ---
 
+## 2026-08-03 · 修复 UMI 嵌套 Manifest 读取路径
+
+**提交**：`d583a42`（`main`）
+
+### 做了什么
+
+- UMI 后台改为从每个 `<包名>_umi/` 目录读取同目录 manifest，不再错误读取
+  `outputs/umi_datasets/` 上级目录。
+
+### 为什么
+
+- Zarr、YAML 和 manifest 已成功生成时，错误路径仍会让页面把任务标成失败并显示
+  `No such file or directory`。
+
+### 怎么验证的
+
+- 重启 Dashboard 后通过页面同一 API 重新导出 `insight_record_20260803_160807`，任务返回
+  `done`，正确读取 1 个 episode、102 帧、5.1 秒的 manifest；相机 API 同时保持正常。
+
 ## 2026-08-03 · UMI 固定一包一 Episode 与 8.3 cm 夹爪标定
 
 **提交**：`f4fd361`（`main`）
