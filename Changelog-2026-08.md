@@ -4,9 +4,9 @@
 
 ---
 
-## 2026-08-03 · UMI 长录制按静止段自动切 Episode（功能分支）
+## 2026-08-03 · UMI 长录制按静止段自动切 Episode
 
-**提交**：`0cf352b`（`feat/umi-auto-segments`，尚未合并 `main`）
+**提交**：`0cf352b`（`main`）
 
 ### 做了什么
 
