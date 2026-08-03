@@ -37,7 +37,7 @@
 
 ## 2026-08-03 · 定义双臂 UMI TCP 坐标系
 
-**提交**：`a0b3d17`、`05cb32e`（`feat/left-right-tcp-frames`）
+**提交**：`a0b3d17`、`05cb32e`，已由 `51ab6ba` 合入 `main`
 
 ### 做了什么
 
