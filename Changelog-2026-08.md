@@ -4,6 +4,41 @@
 
 ---
 
+## 2026-08-03 · 独立 UMI Dataset 页面与训练数据导出
+
+**提交**：`353608f`（`main`）
+
+### 做了什么
+
+- 将夹爪离线处理从 `/bags` 移到独立 `/umi-dataset` 页面，并扩展为完整数据流水线；
+  可把多条 rosbag 分别作为 episode 合并导出。
+- 按 recorder timeline 将右腕、左腕、头部三路图像、左右全局 pose 和夹爪 opening
+  对齐到 20 Hz；左右 pose 应用实测 camera-center→TCP 外参。
+- 输出 UMI 官方 ReplayBuffer 结构的 Zarr v2 ZipStore：右手固定为
+  `camera0/robot0`、左手为 `camera1/robot1`、头部为 `camera2`，包含
+  `data/*` 与 `meta/episode_ends`。
+- 同时输出双臂三相机 `shape_meta` 训练配置（20 维 action）和质量 manifest；页面可
+  分别下载 Zarr、YAML 和 JSON。
+- Jetson 端直接写标准 zlib Zarr chunk，不新增 ARM64 `zarr/numcodecs` 运行依赖；
+  4090 训练机上的官方 UMI/Zarr 可直接解码。
+
+### 为什么
+
+- 现场需要从录制结果直接得到可拷到 4090 训练机的数据集，而不是逐路运行夹爪 JSON
+  extractor 后再手工同步 pose 和图像。
+
+### 怎么验证的
+
+- 生成 30 帧合成双臂 rosbag，包含三路图像、左右 PoseStamped 和两组 ID 0/1 marker；
+  完整导出 1 episode、30 帧 Zarr。
+- 逐块解压确认三路图像均为 `(30,224,224,3)`，`episode_ends=[30]`，首帧右 TCP
+  为 `(0,0.08,0.68)`，训练 YAML action shape 为 `[20]`。
+- 现场单路测试 bag 按预期拒绝并列出缺失的左腕、头部图像和左右 pose topic。
+- Playwright 以 1600×1000 加载独立页面，发现 3 条本地 bag、导出按钮和跨页导航，
+  `/bags` 已无旧 extractor 控件，浏览器控制台零错误。
+
+---
+
 ## 2026-08-03 · rosbag 页面支持运行离线夹爪提取
 
 **提交**：`ccd97d2`、`1378519`（`main`）
