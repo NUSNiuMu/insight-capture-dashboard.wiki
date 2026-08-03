@@ -4,6 +4,37 @@
 
 ---
 
+## 2026-08-03 · 从 rosbag 离线提取夹爪开合状态
+
+**提交**：`ed6ea24`（`main`）
+
+### 做了什么
+
+- 新增 `scripts/gripper_extract.py`，直接读取 ROS 2 bag 中的 raw/压缩图像，逐帧
+  检测 UMI 夹爪 ArUco ID 1/0。
+- 输出 JSON 保留 recorder/header 纳秒时间戳、左右 marker 中心、像素距离，以及
+  基于相机标定的归一化 `opening`（`0=闭合，1=张开`）。
+- 自动选择唯一图像 topic 和推断相机，也支持 `--topic`、`--camera`、临时
+  `--open-px/--closed-px` 覆盖及 `--require-calibration` 严格模式。
+- 支持 `mono8/8UC1`、RGB/BGR、RGBA/BGRA、NV12 和 `CompressedImage`；结果默认
+  写到 `outputs/gripper/<bag>/<camera>.json`。
+
+### 为什么
+
+- 双臂 UMI 数据需要把左右 TCP pose、夹爪 opening 和三路图像对齐到 20 Hz；先输出
+  不插值、不保持上一值的逐帧原始检测结果，后续对齐阶段才能明确处理检测缺失，避免
+  用旧值掩盖空洞。
+
+### 怎么验证的
+
+- 对 41.8 秒、837 帧的真实 Insight3 A 左目 bag 完整提取，837 帧全部解码；左码、
+  右码和双码检测率分别为 95.58%、78.49% 和 75.87%。
+- 双码距离为 53.01–248.28 px，中位数 236.03 px；处理速度约 95.5 fps。
+- 输出 schema、帧数、距离/空值一致性及 header 时间戳单调性检查通过；当前 Insight3 A
+  未标定时 `opening=null`，严格模式按预期立即报错，标定覆盖的 0/0.5/1 归一化通过。
+
+---
+
 ## 2026-08-03 · 定义双臂 UMI TCP 坐标系
 
 **提交**：`a0b3d17`、`05cb32e`（`feat/left-right-tcp-frames`）
