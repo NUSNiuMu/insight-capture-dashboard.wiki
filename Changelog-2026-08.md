@@ -4,6 +4,34 @@
 
 ---
 
+## 2026-08-03 · 单臂 VIO UMI 导出与 3D 清晰度调整
+
+**提交**：`1aad8cd`（`main`）
+
+### 做了什么
+
+- `/umi-dataset` 新增单臂 Insight3 A、单臂 Insight3 B 和双臂三种采集布局；单臂只
+  输出 `camera0/robot0`，训练 YAML 动作维度为 10，双臂格式保持 20 维。
+- 单臂 pose 自动读取所选相机的 `/<namespace>/camera/vio_100hz`，每个 episode 使用
+  自身 VIO 坐标系；双臂继续读取左右 `/insight_global/.../pose` 统一坐标系。
+- manifest 和 Zarr 根属性新增实际 pose topic；3D 默认硬件缩放从 1.8 调到 1.5，
+  提高模型显示分辨率，采集性能模式仍保持 2.0。
+
+### 为什么
+
+- 当前先采单臂 UMI，只有一台 Insight3 时不会产生多相机统一坐标系下的 global pose，
+  旧导出器却强制要求双手、头部和两路 global pose，无法使用单相机数据。
+- 3D 模型默认渲染分辨率偏低，需要在不改变录制优先策略的前提下适度提高清晰度。
+
+### 怎么验证的
+
+- 单元验证确认单臂 A 路由到 `/insight3_a/camera/vio_100hz`，双臂仍路由到左右 global
+  pose；合成 60 帧单臂流生成的 episode 只有五个 `robot0_*` 数组。
+- 训练 YAML 验证只有 `camera0`、`robot0` 且 action shape 为 `[10]`；现场 API 请求只
+  检查所选 Insight3，现有图像-only bag 按预期明确报告缺少 `vio_100hz`。
+- 完成前端构建、Python/JavaScript 语法检查、`git diff --check` 和 1600×1000 Chromium
+  页面加载验证；测试结束后 UMI 状态恢复为 `idle`。
+
 ## 2026-08-03 · UMI 导出支持原始图像分辨率
 
 **提交**：`3d55a75`（`main`）
