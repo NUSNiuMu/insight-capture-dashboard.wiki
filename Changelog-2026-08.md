@@ -6,7 +6,7 @@
 
 ## 2026-08-03 · 定义双臂 UMI TCP 坐标系
 
-**提交**：`a0b3d17`（`feat/left-right-tcp-frames`）
+**提交**：`a0b3d17`、`05cb32e`（`feat/left-right-tcp-frames`）
 
 ### 做了什么
 
@@ -15,20 +15,28 @@
   `+Y` 为画面向下，`+Z` 为相机指向指尖/接近方向。
 - Jetson NX、Lite 和 Lite 779 的手部相机均在 profile 中通过
   `tcp_frame_id` 显式映射 TCP；手别以 `teleop_role` 为准。
-- 明确 `T_map_tcp = T_map_camera_center * T_camera_center_tcp`。实物标定前
-  不发布占位 TCP TF。
+- 录入 Jetson NX 左右相同的实测外参：TCP 相对 `camera_center`
+  向下 8 cm、向前 18 cm，旋转为 identity。
+- Insight3 global localizer 把 A 到 `right_tcp`、B 到 `left_tcp` 的两条变换
+  聚合成同一条 transient-local 静态 TF 消息；未标定 profile 不发布占位 TF。
 
 ### 为什么
 
 - 后续需把 TCP pose、夹爪开合和三路图像对齐为 20 Hz 双臂 UMI 数据；
   先固定原点、轴向、手别和变换方向，可避免左右镜像或变换取逆。
-- Insight3/Insight7 的实际机械尺寸未标定，不应直接复用 UMI GoPro 参数。
+- 把相机中心轨迹转成真正的指尖工作中心轨迹，避免夹爪绕 TCP 旋转时
+  把相机的圆弧位移误当为夹爪平移。
+- 仅 Jetson NX 有本次实测值；其他 profile 不应直接复用 Jetson NX 或
+  UMI GoPro 的机械参数。
 
 ### 怎么验证的
 
 - 用仓库 `camera_setup.py` 实际加载全部 3 个设备 profile。
 - 断言每个 profile 都恰好将 `right_hand` 映射到 `right_tcp`、
   `left_hand` 映射到 `left_tcp`；`git diff --check` 通过。
+- Python 解析断言和 `py_compile` 通过；在 ROS 镜像中捕获实际
+  `TransformStamped` payload，确认同一消息含左右两条 TF，平移均为
+  `(0, 0.08, 0.18)` m，四元数均为 `(0, 0, 0, 1)`。
 
 ---
 
