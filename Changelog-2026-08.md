@@ -4,6 +4,27 @@
 
 ---
 
+## 2026-08-03 · 默认录制原始 VIO 100 Hz 轨迹
+
+**提交**：`fc144be`（`main`）
+
+### 做了什么
+
+- 每路启用相机的原始 `/camera/vio_100hz` 现在都会进入默认录制选择。
+- 配置的 dashboard/global pose 继续同时录制；若 dashboard pose 本身就是 `vio_100hz`，
+  topic 列表会自动去重。
+
+### 为什么
+
+- UMI 单臂导出使用相机原生 VIO 轨迹。Jetson NX 的 dashboard pose 是全局重定位结果，
+  之前默认录制只选全局 pose，用户漏选原始 VIO 后会导致 UMI 缺少必要 topic。
+
+### 怎么验证的
+
+- 合成相机配置验证全局 pose 与原始 VIO 同时出现，并验证原生 VIO profile 不重复。
+- 重启现场服务后，录制 topic API 和 Chromium 页面均确认 Insight3 A、Insight3 B、
+  Insight9 A 三路 `vio_100hz` 默认勾选，浏览器控制台零错误。
+
 ## 2026-08-03 · UMI 自动清理数据质量失败的 Rosbag
 
 **提交**：`ddd632d`（`main`）
