@@ -4,6 +4,38 @@
 
 ---
 
+## 2026-08-04 · 多 Topic 录制链路与相机 DDS 调优
+
+**提交**：`5ccd75c`（`main`）
+
+### 做了什么
+
+- jetson-nx 三台相机统一改为 CycloneDDS；开机恢复脚本会幂等检查并校正设备 DDS，
+  相机重启后再为三张 USB 网卡恢复 RPS（6 核设备为 `3e`）。
+- 宿主机持久化 `ipfrag_max_dist=4096`、DDS socket buffer、分片内存和 RPS/RFS 参数；
+  每次录制新增网络计数审计与 topic manifest，记录实际内核参数和选择范围。
+- 固件只广告、不发送 payload 的 7 个 raw topic 从 jetson-nx 可录制目录排除，保留对应
+  有数据的 rectified 流；完整性检查改用源 header 时间戳，并修正 VIO 非均匀节拍误报。
+- 合包与自动 host sync 完成前禁止开始下一段录制，避免大包 rsync 与新采集争用资源。
+
+### 为什么
+
+- 录制更多大图 topic 后的掉帧发生在 SSD 写盘之前：FastDDS 约 65 KB UDP 报文在三张
+  USB 网卡上产生大量 IP 分片与可靠重传，writer queue 和磁盘 iowait 始终为零。
+- 1024 的短测可通过，但 300 秒长测仍有 342 次 IP 重组失败；需要用长测确定最低稳定值。
+
+### 怎么验证的
+
+- 4096 下完成 306 秒、44 个实际发布 topic 的实录：三张网卡、softnet、IP reassembly、
+  UDP 和 writer queue 的丢失计数全部为零；重启 dashboard 后再次短录，落盘审计明确记录
+  `ipfrag_max_dist` 从开始到结束均为 4096。
+- 三路主图像持续约 50/50/30 FPS；Insight3 A、Insight9 及全部 IMU/VIO 写入完整。
+- Insight3 B 仍有一次多 topic 同时出现的 40 ms 源节拍缺口，depth 也有固有 120 ms 间隔；
+  当时网络与 writer 均为零丢失，因此结论是相机发布端未产生样本，而非 recorder 或 SSD
+  丢帧。独立 depth 订阅与 1024 长测 bag 在相同时间范围内逐帧时间戳完全一致。
+- Shell 语法、Python 编译、JSON、核心 gap/network/catalog 断言、合包/同步启动互斥、
+  systemd 启用与顺序、三台设备 CycloneDDS 状态均通过验证。
+
 ## 2026-08-04 · 双 Firefox 无缝拼接 A/B 模式
 
 **提交**：`51f93bf`（`main`）
