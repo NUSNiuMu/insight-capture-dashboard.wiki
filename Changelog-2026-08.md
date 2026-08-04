@@ -4,6 +4,38 @@
 
 ---
 
+## 2026-08-04 · 双 Firefox 无缝拼接 A/B 模式
+
+**提交**：`51f93bf`（`main`）
+
+### 做了什么
+
+- 新增独立的相机墙页面；本机可用两个独立 Firefox profile/进程分别渲染三路视频和 3D，
+  主窗口仍保留完整导航与其他业务页面。
+- X11 supervisor 自动去除相机窗口边框并固定到原相机栏；切换到 Recording、Rosbags、
+  Settings 等页面时 unmap 相机窗，返回 3D 自动复位，单路相机放大时覆盖全屏。
+- 两个渲染器通过后端临时状态 API 同步 OBS 性能模式；任一 Firefox 异常退出后独立重启，
+  supervisor 退出时清理 profile、进程和窗口。
+- 双窗口保留为 `INSIGHT_KIOSK_SPLIT=1` 显式 A/B 开关；普通远程页面和客户本机 kiosk
+  默认仍使用原单窗口。
+
+### 为什么
+
+- 需要验证原来的 17/18/21 presented FPS 是否来自单 Firefox 内部 WebRender 串行调度；
+  双进程能隔离 content/RDD/WebRender，但仍共享物理 GPU 和 GNOME/X11 桌面合成器。
+- 实机结果没有改善 presented FPS，因此不能把更复杂、当前更慢的双窗口路径默认交付客户；
+  保留完整实验能力便于后续更换桌面合成器或显示栈后复测。
+
+### 怎么验证的
+
+- 2560×1440 设备屏幕确认相机墙与 500 px 3D 占位无标题栏、地址栏或缝隙；验证普通页面
+  隐藏、返回 3D 复位、相机 2560×1440 fullscreen/退出恢复和 supervisor 停止清理。
+- 实际 Firefox WebRTC 三路流持续上报；相机窗聚焦时 decoded 约 51.2/19.1/29.0 FPS，
+  presented 约 14.1/11.9/14.2 FPS，未优于原单窗口 17/18/21，说明主要限制仍在共享
+  GPU/桌面合成链路。
+- 默认单窗口回归确认只启动一个 2560×1440 Firefox；前端构建、Python/JavaScript 语法、
+  API 状态读写、headless 页面加载、生成产物一致性和 staged diff 检查均通过。
+
 ## 2026-08-04 · HiFi-UMI 风格 LeRobot 标准数据集导出
 
 **提交**：`2585d65`（`feat/lerobot-hifi-umi`）
