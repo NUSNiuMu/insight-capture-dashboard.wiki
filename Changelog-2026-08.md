@@ -4,6 +4,37 @@
 
 ---
 
+## 2026-08-04 · HiFi-UMI 风格 LeRobot 标准数据集导出
+
+**提交**：`2585d65`（`feat/lerobot-hifi-umi`）
+
+### 做了什么
+
+- 新增 LeRobot v3 标准导出：逐帧数据写入 Parquet，三路同步图像写入 H.264 MP4，并生成
+  `info.json`、统计、任务、模态、episode 索引和设备端 manifest。
+- 状态和动作为 HiFi-UMI 风格的固定 20 维双手布局，每手包含位置、旋转 6D 和夹爪宽度；
+  单臂缺失侧填零并用 validity mask 排除，动作保存同 episode 的下一帧绝对状态。
+- Domain 20 现场三路相机映射为右腕 `right_hand_up`、左腕 `left_hand_up`、头部
+  `head_main`，统一按 20 Hz 同步；页面可填写语言任务、选择布局和输出分辨率。
+- LeRobot 成为页面默认标准归档，原 UMI Zarr 仍作为兼容选项保留；π0.5 的相对动作和模型
+  输入命名放在训练 adapter 转换，不写死在标准数据中。
+- 双臂导出要求两侧 Insight3 都有米制 `width_calibration`。当前设备的 `insight3_b` 尚未
+  完成该标定，因此配置补齐前会保留源 bag 并明确报错，不会伪造夹爪数据。
+
+### 为什么
+
+- 标准 LeRobot 目录便于长期归档、交换和复用，HiFi-UMI 的固定双手语义又能为计划采用的
+  π0.5 保持稳定输入；模型特有的相对坐标处理留在 adapter，可避免污染通用数据集。
+
+### 怎么验证的
+
+- 使用真实单臂 rosbag 导出 1 个 episode、105 帧；Parquet 的 20 维状态、下一帧动作、
+  validity mask 和任务索引均逐项核对。
+- MP4 经 `ffprobe` 确认为 H.264、224×224、20 Hz、105 帧；官方 LeRobot 0.4.4
+  `LeRobotDataset` 成功加载全部 105 帧、任务文本、20 维状态和视频张量。
+- Python 编译、前端构建、staged diff 检查通过；Playwright 验证 LeRobot/UMI 切换、任务
+  请求、状态展示和页面加载，浏览器控制台零错误。
+
 ## 2026-08-03 · 默认录制原始 VIO 100 Hz 轨迹
 
 **提交**：`fc144be`（`main`）
