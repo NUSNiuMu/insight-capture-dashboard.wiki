@@ -4,6 +4,35 @@
 
 ---
 
+## 2026-08-04 · 发布镜像体积优化
+
+**提交**：`da77d70`（`main`）
+
+### 做了什么
+
+- 构建时把上游 2.56 GB WiLoR FP32 checkpoint 转为推理实际使用的 FP16，并逐张量验证
+  key、shape、dtype 和 FP16 数值一致后原子替换；原始 FP32 文件不残留在镜像下层。
+- 固定版本的 `insight-superglue-validation:25.04` 从每次 Dashboard 发布包拆为单独的
+  首装依赖；`update.sh` 在新机器上自动从 Dashboard 包旁加载，已有设备升级时直接复用。
+- 部署说明同步区分首次安装的三个压缩文件和日常升级的单个 Dashboard 镜像。
+
+### 为什么
+
+- 原发布包 6.08 GB 不只是 WiLoR、PyTorch、CUDA 三项：Docker 显示体积还同时计入未压缩层，
+  发布 tar 又重复携带约 0.75 GB 的稳定 SuperGlue 镜像。
+- Jetson 推理链路原本就先把 WiLoR 模型转换为 FP16 再加载权重，保存 FP32 checkpoint
+  只增加镜像、传输和加载开销，不提升实际推理精度。
+
+### 怎么验证的
+
+- 完整 `runtime` Docker 构建通过；481 个浮点张量由 2,564,812,797 字节降至
+  1,282,425,055 字节，整数和布尔张量保持原类型。
+- 新镜像在一次性 NVIDIA runtime 容器中确认 CUDA 可用，WiLoR 全网络以 FP16 成功初始化，
+  显存分配约 1.39 GB；Docker 显示体积从 13.7 GB 降至 11.2 GB。
+- 实际流式 gzip：日常升级包为 4,133,821,388 字节，比 v2.0.2 的 6,080,241,349 字节
+  减少 32.0%；首次安装加 750,702,182 字节 SuperGlue 包后仍减少 19.7%。
+- Shell/Python 语法、Dockerfile build check、diff whitespace 检查均通过。
+
 ## 2026-08-04 · 页面切换延迟优化
 
 **提交**：`99be531`（`main`）
