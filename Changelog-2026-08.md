@@ -4,6 +4,39 @@
 
 ---
 
+## 2026-08-05 · 前端运行进程 CPU/GPU 复测与二次优化
+
+**提交**：`49e39ef`（`main`）
+
+### 做了什么
+
+- 把 mapper 与 localizer 的高频 VIO callback 分成 60 Hz 插值 buffer、30 Hz
+  滤波/pose 输出和低频 Path 更新；使用稳定时间 deadline，避免 100 Hz 输入混叠成
+  25 Hz 输出。
+- WebRTC 最高帧率会话复用主进程已完成的限频结果，低帧率会话仍在 worker 独立限流；
+  三路正常预览保持 25 FPS、原始分辨率和硬件 H.264。
+- localizer 复用不可变特征地图数组引用，避免每次重定位复制最多 20k×256 描述子；
+  前端轮询只在值变化时写 DOM。
+- Dashboard Compose 启用 init，回收重启后的 kiosk/Firefox 后代进程，避免僵尸进程累积。
+
+### 为什么
+
+- mapper/localizer 原先仍对 100 Hz VIO 每条构造矩阵、更新 buffer 与滤波，页面和输出只消费
+  30 Hz，额外计算没有可见收益。
+- WebRTC 主进程已按最高会话帧率选择帧，worker 对同一批帧再次执行相同 deadline 会重复
+  丢帧；旧容器 PID 1 为 Python 时也不会主动回收退出的 kiosk 后代。
+
+### 怎么验证的
+
+- 15 秒进程采样中 mapper 约从 64.0% 降至 55.5%，localizer 从 44.4% 降至
+  40.3%；相关进程合计约从 332.0% 降至 323.4%。容器内 zombie 从 24 个降为 0。
+- 三路编码 24.7–24.9 FPS、可见帧率 21.6–23.2 FPS，3D 约 30 FPS；累计新增解码
+  丢帧和 WebRTC 丢包均为零。ROS pose 为 29.96–30.00 Hz，mapping/API 继续在线。
+- GR3D 长窗口均值约 61%、范围 18–97%，仍由 Firefox/Babylon 与 SuperGlue TensorRT
+  脉冲共同占用，未通过停服务、降分辨率或降帧率换取数字。
+- 前端构建、Python/JavaScript 编译、compose 配置、限流单测、真实 3D 页面、API、ROS
+  和进程树检查均通过。
+
 ## 2026-08-05 · Kiosk CPU 与 3D 卡顿治理
 
 **提交**：`13d9d85`（`main`）
