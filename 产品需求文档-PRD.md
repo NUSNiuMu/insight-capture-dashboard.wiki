@@ -65,11 +65,12 @@ Firefox kiosk / remote browser
 - `/` 和旧 `/images` 跳转到 `/3d`，实时画面与 3D 场景在同一页面。
 - 图像默认可走 WebRTC 硬件 H.264；协商、worker 或浏览器能力异常时回退 JPEG。
 - WebRTC 保留相机发布的原生分辨率，只做编码所需的偶数取整，不再固定降到
-  540 px。30 fps 输入按“最新帧”转发，避免简单抽帧混叠成约 15 fps；录制时
-  WebRTC 预览限为 10 fps，以采集为先。
+  540 px。节拍感知限频会放行带轻微抖动的名义 30 fps 输入，并把更快的 50/60 fps
+  源稳定重采样到 30 fps，避免旧墙钟门控混叠成约 15 fps；录制时预览限为
+  10 fps，以采集为先。
 - WebRTC worker 通过鉴权 Unix IPC 与主进程通信，主进程轮询 health；手部画面
   叠加由另一个按需 worker 完成，均不得在 ROS image callback 中做阻塞编码。
-- pose 服务以 50 Hz 运行。新客户端和每 2 秒保底发送完整 snapshot，正常更新只
+- Dashboard WebSocket 以 30 Hz 运行。新客户端和每 2 秒保底发送完整 snapshot，正常更新只
   发送带 sequence/generation 的 `trace_update` 增量；前端检测缺口后重连获取快照。
 - Babylon 3D 场景以 20 fps 渲染；可切换 GLB avatar 或 stick-figure，Avatar
   下拉选择当前可用，不处于旧版 locked 状态。
