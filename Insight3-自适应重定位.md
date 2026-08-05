@@ -83,7 +83,7 @@ Insight3 A 和 Insight3 B 各自独立判断、计数和重置，任一路直跳
 建图的区域、当前帧 PnP 匹配不足时：
 
 1. 状态切换为 `tracking_mode=vio_only`，但 `localized` 继续保持 `true`；
-2. 继续用最后的 EKF 校正乘以最新设备 VIO，以 50 Hz 发布全局 Pose；
+2. 继续用最后的 EKF 校正乘以最新设备 VIO，以 30 Hz 发布全局 Pose；
 3. Path 继续随 VIO 增长，Dashboard 模型和轨迹不会因为 PnP 暂时失败而隐藏；
 4. 再次看到已建图区域后恢复 `map_matched`，由新的三帧 PnP 共识校准累计漂移。
 

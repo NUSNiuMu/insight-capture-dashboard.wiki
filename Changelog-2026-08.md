@@ -44,7 +44,7 @@
 
 ## 2026-08-05 · 全量手册与 Wiki 专题文档校准
 
-**提交**：`6265ae6` + `d875fc3`（`docs/manual-refresh-20260805`）
+**提交**：`6265ae6` + `d875fc3`，合并 `8d4e83c`（`main`）
 
 ### 做了什么
 
@@ -57,8 +57,8 @@
   给 8 月 4 日双 Firefox 实验条目标注 `ff34469` 同日完整撤销。
 - 修正 Bags 当前只展示完整性/评分状态、`check_bag --fast` 的 SQLite 聚合语义、
   224×224 默认导出、质量拒绝自动删除边界、CLI 2.0.0 命令/API 和 v2.0.x 发布示例。
-- 对齐同期现场改动：Dashboard WebSocket 以 30 Hz 广播，WebRTC 使用节拍感知的
-  30 fps gate；ROS 全局 Pose 话题本身仍保持 50 Hz。
+- 对齐同期现场改动：Dashboard WebSocket 和 ROS 全局 Pose 统一为 30 Hz，WebRTC
+  正常预览请求 25 FPS，并在图像转换/IPC copy 前按会话 deadline 选择帧。
 
 ### 为什么
 

@@ -65,15 +65,15 @@ Firefox kiosk / remote browser
 - `/` 和旧 `/images` 跳转到 `/3d`，实时画面与 3D 场景在同一页面。
 - 图像默认可走 WebRTC 硬件 H.264；协商、worker 或浏览器能力异常时回退 JPEG。
 - WebRTC 保留相机发布的原生分辨率，只做编码所需的偶数取整，不再固定降到
-  540 px。节拍感知限频会放行带轻微抖动的名义 30 fps 输入，并把更快的 50/60 fps
-  源稳定重采样到 30 fps，避免旧墙钟门控混叠成约 15 fps；录制时预览限为
-  10 fps，以采集为先。
+  540 px。浏览器正常预览请求 25 fps，主进程在图像转换和 IPC copy 前按会话
+  deadline 选择 latest frame；录制时预览限为 10 fps，以采集为先。
 - WebRTC worker 通过鉴权 Unix IPC 与主进程通信，主进程轮询 health；手部画面
   叠加由另一个按需 worker 完成，均不得在 ROS image callback 中做阻塞编码。
 - Dashboard WebSocket 以 30 Hz 运行。新客户端和每 2 秒保底发送完整 snapshot，正常更新只
   发送带 sequence/generation 的 `trace_update` 增量；前端检测缺口后重连获取快照。
-- Babylon 3D 场景以 20 fps 渲染；可切换 GLB avatar 或 stick-figure，Avatar
-  下拉选择当前可用，不处于旧版 locked 状态。
+- Jetson kiosk 的 Babylon 3D 场景以独立 wall-clock timer 保持 30 Hz，轨迹 mesh
+  最多 10 Hz 更新；可切换 GLB avatar 或 stick-figure，Avatar 下拉选择当前可用，
+  不处于旧版 locked 状态。
 - 实时与回放必须通过 `/bagplay/...` 影子话题区分，不能用相机时间戳猜来源。
 
 ### 4.2 录制（`/recording`）
@@ -142,7 +142,7 @@ Insight9 按关键帧构建稀疏地标。历史地标 PnP 通过三帧共识后
 Dashboard 将两路 Insight3 图像各以 2 Hz 中继给 localizer，避免 localizer 再建
 全帧 DDS reader 与采集竞争。可靠 PnP 共识相对当前显示校正小于 0.15 m / 10°
 时由 EKF 平滑拉回，达到任一阈值时硬重定位；暂时看不到地图后保持最后校正，
-以 `vio_only` 模式继续 50 Hz 全局 pose。Jetson NX 同时发布 camera center 到
+以 `vio_only` 模式继续 30 Hz 全局 pose。Jetson NX 同时发布 camera center 到
 左右 TCP 的静态 TF。详见 [Insight3 自适应重定位](Insight3-自适应重定位)。
 
 ## 6. 配置、部署与运维
