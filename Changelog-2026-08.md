@@ -4,6 +4,44 @@
 
 ---
 
+## 2026-08-05 · Kiosk CPU 与 3D 卡顿治理
+
+**提交**：`13d9d85`（`main`）
+
+### 做了什么
+
+- 逐一测量 dashboard、Insight9 mapper、Insight3 localizer、WebRTC worker、Firefox
+  parent/content/RDD/socket、GNOME/Xorg 和 SuperGlue 的 CPU/GPU 占用，并对照上游官方
+  文档审查可替代方案。
+- WebRTC 按浏览器会话节拍在图像转换和 IPC copy 前丢弃无用预览帧，三路请求 25 FPS；
+  硬件 H.264 编码、原图尺寸、录制 writer 和原始采集频率保持不变。
+- Insight3 描述子匹配固定 OpenBLAS 单线程；mapper 的 VIO relay 使用独立 ROS callback
+  group 和双线程 executor，避免大点云/描述子发布阻塞姿态。
+- mapper、localizer、dashboard 与 Babylon 显示统一为 30 Hz；3D 改用 wall-clock timer，
+  每帧插值最新 pose，轨迹 mesh 最多 10 Hz 更新，移除逐视频帧 DOM 更新。
+- 模型、Babylon hardware scaling 和分辨率参数全部保持原值。
+
+### 为什么
+
+- mapper 默认单线程 callback group 会被点云序列化连续占住约 355 ms，VIO pose 随后突发
+  补发；这是模型移动严重停顿的直接原因之一。
+- Firefox 在三路全分辨率视频合成时，即使 Babylon 单帧工作不足 10 ms，
+  `requestAnimationFrame` 仍会出现 67–119 ms 间隔，不能代表稳定 30 Hz。
+- 原 WebRTC 30 FPS 分支没有真正限流，50 FPS Insight3 帧进入 IPC 和编码；50 Hz pose
+  又高于页面实际消费频率，产生没有可见收益的 CPU、DDS 和序列化工作。
+
+### 怎么验证的
+
+- 30 秒实机采样中，三路累计解码为 24.0–25.1 FPS，新增丢包、解码丢帧均为零；
+  可见帧率中位数为 21.38、21.49、20.00 FPS。
+- 3D 帧率中位数 30.02–30.04 FPS，区间 29.75–30.38 FPS，最大帧间隔 53 ms；
+  mapper pose 最大停顿由约 355 ms 降到约 69 ms。
+- 整机 CPU busy 从约 85–88% 降到 73.3%；localizer 从 83–102% 降到约 46%，
+  WebRTC worker 从 43–50% 降到约 32%，Firefox RDD 从 45–50% 降到约 31%。
+- GPU 在 12–89% 间随 Babylon/WebRender 与 TensorRT 推理波动；暂停 SuperGlue 的 A/B
+  测试没有改善 3D 卡顿，因此保留定位功能。前端构建、Python/JavaScript 编译、compose
+  配置、限流单测、真实 API/WebRTC、日志和 kiosk 截图均通过。
+
 ## 2026-08-05 · 全量手册与 Wiki 专题文档校准
 
 **提交**：`6265ae6` + `d875fc3`（`docs/manual-refresh-20260805`）
