@@ -4,6 +4,34 @@
 
 ---
 
+## 2026-08-05 · 建图空转与地图发布 CPU 优化
+
+**提交**：`0134d03`（`main`）
+
+### 做了什么
+
+- mapper 在每次输入尝试开始时推进 5 Hz deadline；缺 Pose、静止或没有形成关键帧时，
+  不再对后续每个双目帧重复等待和变换。
+- status 保持 2 Hz；完整稀疏点云改为地图变化时最高 1 Hz、稳定时每 10 秒保底刷新。
+- mapper 与两路 localizer 的 200 点调试 Path 降至 2 Hz，TF 拆到独立 5 Hz timer，
+  30 Hz Pose 不变；开发与客户部署 Compose 同步使用新频率。
+
+### 为什么
+
+- 原 5 Hz 限频只在成功关键帧后更新时间。缺 Pose 或相机静止时，worker 会退化为逐帧
+  尝试，并在每帧上最多等待 Pose 30 ms，因此没有实际建图也会持续占用 CPU。
+- mapper 原来每 0.5 秒都把全部地标转成 Python list、重建 PointCloud2 并发布；Path
+  也为保持 TF 新鲜度而以 5 Hz 重建整段历史，成本会随地图和轨迹增大。
+
+### 怎么验证的
+
+- Python 编译、ROS 容器参数加载、Compose 配置、地图点计数晋升检查和 diff whitespace
+  检查通过；重建 mapper/localizer 后日志无异常，Dashboard 三路 WebRTC 继续工作。
+- 修改前 mapper 在 `pose_ready=false` 时单次采样为 60.83%；修改后四次 CPU 采样均值
+  46.99%，期间实际完成了一个 228.1 ms 关键帧，并非通过停建图换取。
+- ROS 实测稳定点云 0.095 Hz（约 10.5 秒间隔）、Path 2.00 Hz；独立 mapper TF
+  六秒窗口为 4.31 Hz，没有随 Path 一起降到 2 Hz。
+
 ## 2026-08-05 · 全局定位匹配与锁竞争优化
 
 **提交**：`c6d8e05`（`main`）
