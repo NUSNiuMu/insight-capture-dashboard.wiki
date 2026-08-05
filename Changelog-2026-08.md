@@ -4,6 +4,31 @@
 
 ---
 
+## 2026-08-05 · 默认关闭建图调试 Topic
+
+**提交**：`82bb3ef`（`main`）
+
+### 做了什么
+
+- mapper 和 global localizer 新增默认关闭的 `--publish-debug-topics`。
+- 默认不再创建 `/insight9_sparse_map/points` 和三条历史 Path 的 publisher，也不启动
+  Path 重建 timer；`/insight9_sparse_map/features` 继续发布供 global localizer 使用。
+- 实时 Pose、TF、状态、网页轨迹和默认录制链路保持不变。
+
+### 为什么
+
+- points 和完整 Path 只服务 RViz/显式诊断，网页 3D 轨迹由三路高频 Pose 在前端累积，
+  不消费这些调试 topic。
+- 默认关闭可省去稀疏点云序列化和三条完整历史 Path 的周期性构建与 DDS 发布开销。
+
+### 怎么验证的
+
+- Python 编译、参数默认值/显式开关断言、Compose 配置和 diff whitespace 检查通过。
+- 实机重建 mapper/localizer 后，日志明确显示调试 topic 关闭；两条 global Path 不再存在，
+  mapper points/path 的 publisher 数均为 0。
+- feature map 保持 1 个 publisher 和 1 个 localizer subscriber；三路 Pose 均保持 1 个
+  publisher 和 1 个 Dashboard subscriber，TF、`/api/mapping` 与三路相机预览正常。
+
 ## 2026-08-05 · 建图空转与地图发布 CPU 优化
 
 **提交**：`0134d03`（`main`）
