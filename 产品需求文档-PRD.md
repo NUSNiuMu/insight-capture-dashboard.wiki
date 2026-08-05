@@ -1,155 +1,188 @@
 # Insight Capture Dashboard — 产品需求文档（PRD）
 
-> 版本：2026-07-27 · 依据 `feature/insight9-realtime-mapping` 实际代码状态编写
-> 相关页：[Changelog 2026-07](Changelog-2026-07) · [使用手册](使用手册) · [部署与发布手册](部署与发布手册)
+> 文档基线：2026-08-05，`main@4538763`；最近发布标签为 v2.0.4，位姿图优化
+> 位于标签后的 `main`。相关页：[使用手册](使用手册) ·
+> [部署与发布手册](部署与发布手册) ·
+> [LeRobot 与 UMI 数据集导出](LeRobot-与-UMI-数据集导出)
 
-## 1. 产品概述
+## 1. 产品定位
 
-### 1.1 背景与定位
+本产品是面向机器人学习演示数据采集的 Jetson 工作站。操作员佩戴头部和双手
+Insight 相机完成任务，系统负责：
 
-面向**机器人学习训练数据采集**的多相机实时监控与采集工作站。操作员穿戴多台 Insight VIO 相机（头部 + 双手），在真实环境中演示操作任务；本系统负责：
+1. 低延迟显示多路相机画面、统一世界系设备姿态和轨迹；
+2. 在不额外竞争图像 DDS reader 的前提下录制 rosbag，并持续审计完整性；
+3. 管理 Bags、回放、评分、离线 WiLoR Hand pose 和轨迹优化；
+4. 将通过质量检查的数据导出为标准 LeRobot v3 或旧 UMI Zarr；
+5. 用 Insight9 在线稀疏地图和 Insight3 双路重定位提供唯一在线空间基准。
 
-1. 实时监控多路相机图像与全局轨迹，确保采集过程中设备工作正常；
-2. 通过 Insight9 稀疏地图和 Insight3 实时重定位持续输出统一世界系位姿，使三个模型在同一 3D 场景中以正确相对位姿显示；
-3. 录制 rosbag 数据包，验证完整性并对录制质量**打分筛选**，供下游训练管线使用（当前按整段 episode 消费）；
-4. 对录制的彩色图像做 COLMAP 视觉重建，与 VIO 轨迹做后处理优化对齐。
+旧 AprilTag 在线对齐、MediaPipe hand pose、Qt 原生监控窗口和 A/B 分屏 kiosk
+不属于当前产品范围。
 
-### 1.2 目标用户
+## 2. 用户与运行形态
 
-- **采集操作员**：现场穿戴设备、录数据、看分数决定重录与否；
-- **数据/算法工程师**：远程（SSH 隧道）查看状态、复核数据质量、跑轨迹优化。
+- 采集操作员：看实时画面与设备状态，开始/停止录制，复核质量并导出数据集。
+- 数据/算法工程师：回放、评分、Hand pose、优化、建图诊断和导出结果复核。
+- 运维人员：选择设备 profile、部署/回滚发布镜像、检查相机网络和 worker 日志。
 
-### 1.3 运行环境
+开发环境使用根目录 `docker-compose.yml`，本地构建并 bind-mount 整个仓库。
+客户机使用 `deploy/docker-compose.yml` 和发布镜像，只挂载配置与运行数据。
+`ROS_DOMAIN_ID` 从当前 `config/cameras.json` 读取，不能按机器写死。
 
-- Jetson（Orin NX / Orin Nano 等）+ JetPack，两种部署形态并存（详见[部署与发布手册](部署与发布手册)）：
-  - **开发机**：根目录 `docker-compose.yml` 现场 `build:` + bind-mount 整仓库，Python 改动重启容器即生效；
-  - **客户机**：`deploy/docker-compose.yml` 跑发布镜像（`image: insight-dashboard:$INSIGHT_VERSION`），只挂数据目录（`rosbags/`、`config/`、`outputs/`、`runs/`），换镜像不动客户数据，`deploy/update.sh` 一键升级/回滚；
-- ROS 2 Humble，`ROS_DOMAIN_ID=20`；相机经 USB 网口（`169.254.x.x` 每台独占一段）接入；开机时相机比主机先启动完成，会处于错误网络状态，`insight-camera-reboot.service` 在主机链路就绪后自动重启一次全部相机（见 3.9）。
+客户发布自 v2.0.0 起包含 Dashboard、SuperGlue TensorRT 推理、Insight9 稀疏
+mapper 和 Insight3 global localizer。Insight9 dense mapper 与 RViz profile 只供
+内部验证，不进入客户包。
 
-### 1.4 硬件与相机机群
+## 3. 当前架构
 
-- 主机：Jetson **Orin NX**；
-- 相机机群固定三台：**insight3_a / insight3_b**（红外，`infra1` 流）+ **insight9_a**（彩色），每台经独立 USB 网口（`169.254.x.x`）接入，配置见 `config/cameras.json`；
-- 新增同型号设备走[部署与发布手册](部署与发布手册)使用者路径导入镜像即可；不同机群需更新 `config/cameras.json` 的命名空间、图像流和全局重定位 topic。
+```text
+Insight cameras / ROS 2 DDS
+          │
+          ▼
+PoseBridgeNode（ROS 生命周期与服务组合）
+  ├─ dashboard_runtime：图像管线、录制桥接、watchdog、worker 监管、WS payload
+  ├─ dashboard_web：aiohttp app、REST routes、WebSocket 和静态页面
+  ├─ dashboard_media：JPEG 与 WebRTC 媒体实现
+  ├─ post_processing_core：录制、恢复、同步、回放、评分、优化、bag/topic catalog
+  ├─ webrtc_worker：独立信令与硬件 H.264 编码进程
+  └─ hand_overlay_worker：按需 JPEG 解码、关键点叠加和重编码进程
 
-## 2. 系统架构
+SuperGlue worker ⇄ Insight9 sparse mapper ⇄ Insight3 global localizer
+          │                      │
+          └── 稀疏地图/位姿图 ──┴── 双路全局 Pose、Path、status、TCP TF
 
+Firefox kiosk / remote browser
+  └─ 页面级 ES modules：pages + shared + camera + spatial
 ```
-相机(USB net, ROS2 DDS) ──> multi_camera_dashboard_web.py（容器内，唯一后端）
-                              ├─ rclpy 订阅：图像流 / 全局 pose / hand keypoints
-                              ├─ MappingStream：建图状态与重定位轨迹
-                              ├─ WebRtcStreams：appsrc→硬件H.264编码→webrtcbin，/3d 页可选传输
-                              ├─ InprocessBagWriter / RecordingManager：rosbag 录制
-                              │    （WAL+synchronous=OFF 存储 + 开机 _staging 孤儿自动恢复，容忍断电）
-                              ├─ ScoringManager：调 traj_score.py 子进程（评分）+ analyze_bag（完整性校验）
-                              ├─ OptimizationManager：调 COLMAP pipeline（镜像内置）
-                              └─ aiohttp: 静态页(dist) + REST API + WebSocket(~15Hz pose 推流) + /ws/webrtc 信令
-浏览器（本机 kiosk Firefox / 远程 SSH 隧道）──> web_dashboard/dist（Babylon.js 前端，单 app.js）
-宿主机可选：multi_camera_dashboard_qt.py（Qt 原生监控窗口，左半屏，绕过 GNOME workarea）
-宿主机开机：insight-camera-reboot.service（等齐 cameras.json 相机数后批量重启相机，单调时钟计时）
-```
 
-- 前端源码在 `web_dashboard/src/`，构建产物 `dist/` 提交进仓库、后端直接伺服；改 src 必须 `node web_dashboard/build.js`（开发机无 node 时用 `cp` 手动同步两侧文件，见 CLAUDE.md）。
-- 所有页面共享一个 module script（app.js），按 `data-dashboard-view` 分流功能，顶层一处抛异常会导致全部页面白屏（历史事故：`let`/`const` 暂时性死区），改顶层代码需格外小心。
+`multi_camera_dashboard_web.py` 与 `post_processing.py` 是稳定兼容 facade；新增
+业务逻辑必须进入对应拆分模块。当前前端不存在全站共享的单体 `app.js`。
 
-## 3. 功能模块
+## 4. 功能需求
 
-### 3.1 Spatial 实时监控页（`/` 或 `/3d`，已合并原图像页）
+### 4.1 3D 实时工作区（`/3d`）
 
-**2026-07-15 起 `/images` 与首页均跳转到 `/3d`**——相机画面与 3D 轨迹合并到同一工作区，此前"实时监看需要在 Images/3D 两个页面间切换"的问题消除。
+- `/` 和旧 `/images` 跳转到 `/3d`，实时画面与 3D 场景在同一页面。
+- 图像默认可走 WebRTC 硬件 H.264；协商、worker 或浏览器能力异常时回退 JPEG。
+- WebRTC 保留相机发布的原生分辨率，只做编码所需的偶数取整，不再固定降到
+  540 px。30 fps 输入按“最新帧”转发，避免简单抽帧混叠成约 15 fps；录制时
+  WebRTC 预览限为 10 fps，以采集为先。
+- WebRTC worker 通过鉴权 Unix IPC 与主进程通信，主进程轮询 health；手部画面
+  叠加由另一个按需 worker 完成，均不得在 ROS image callback 中做阻塞编码。
+- pose 服务以 50 Hz 运行。新客户端和每 2 秒保底发送完整 snapshot，正常更新只
+  发送带 sequence/generation 的 `trace_update` 增量；前端检测缺口后重连获取快照。
+- Babylon 3D 场景以 20 fps 渲染；可切换 GLB avatar 或 stick-figure，Avatar
+  下拉选择当前可用，不处于旧版 locked 状态。
+- 实时与回放必须通过 `/bagplay/...` 影子话题区分，不能用相机时间戳猜来源。
 
-- Babylon.js GPU 渲染：每路相机一个 avatar 模型（glb/gltf，支持 `avatar_scale` / `avatar_rotation_deg_xyz` / `avatar_offset_xyz`，加载失败回退 primitive）+ 轨迹尾迹（最多 300 点）；
-- **相机画面**：HTTP JPEG 轮询（默认，全平台兼容，支持 NV12/mono8/bgr8/rgb8/压缩流全彩解码）与 WebRTC 硬件 H.264（`webrtc_available` 为真时前端自动优先选用，浏览器不支持 `RTCPeerConnection` 或后端不可用则自动回退轮询）并存：appsrc → `nvv4l2h264enc` 硬件编码 → `webrtcbin`，`/ws/webrtc?camera=<name>` 走信令；ICE 候选按机内 mDNS 主机名解析（浏览器默认混淆候选为 `.local` 地址，后端自行解析，阻塞操作已挪出后台线程避免拖死信令）；码率按分辨率×帧率动态计算；WebRTC 编码前经 Jetson VIC 硬件降采样（`STREAM_MAX_WIDTH=540`，零 CPU），显著降低 kiosk 端软件解码负载；kiosk 浏览器为 Firefox（arm64 平台唯一内置 H.264 支持的主流浏览器，2026-07-10 起，非 Chromium）；手部关键点覆盖层（vision_msgs）仅作用于显示画面，不改变 bag 内保存的原始图像；
-- **3D 火柴人骨架**（IK 手臂 + 21 点手部骨架）：每只手一条"肩→肘→腕"两段骨骼（肘部由固定臂长 IK 解算合成，非追踪数据）+ 锚定在腕部位姿上的手部关键点骨架，手部形状来自手部检测的 2D 关键点（无深度，归一化后加合成 z 偏移）；按 teleop role 独立维护"连续命中 N 次才出现、断检保持上一姿态一段时间才消失"的生命周期，抑制手部检测逐帧漏检导致的闪烁；**已知限制**：检测左右手分类本身不稳定，平滑后钉住的方向未必对应物理左右手，如需精确对应需要额外的位置类信号；
-- **Stick-figure 模式**（`/settings` 页全局开关）：开启后 3D 场景不加载 GLB 相机模型，改用三个角色配色的大圆点（头/双手）表示位姿，骨架线成为画面主体；开关状态随 pose 广播下发，双向自动生效；
-- WebSocket ~15Hz 推送全量 pose/轨迹（坐标精度截断：位置 1e-5、轨迹 1e-4，控制 payload；2026-07-15 从 20Hz 降频，广播抖动主因是 GIL 竞争而非序列化耗时）；3D 场景渲染循环独立限速 20fps（匹配广播频率，避免半数帧重绘相同数据）、硬件缩放 1.4（降低与多路 WebRTC video 元素共用的浏览器合成线程负载）；
-- WS 假死自动重连：连接 OPEN 但 >4s 无消息则主动 close 走重连路径；
-- 回放期间显示包内轨迹（来源由话题名区分，`/bagplay/...` 影子订阅，与实时话题互不干扰），Go Live 一键切回实时。
+### 4.2 录制（`/recording`）
 
-### 3.2 录制页（`/recording`）
+- 按当前 ROS domain 发现并按相机分组展示 topic，支持自定义包名和选择录制项。
+- 主进程收到的图像直接送入每路 `InProcessBagWriter` 写 SQLite；禁止恢复额外
+  `ros2 bag record` 图像订阅。IMU、VIO、TF 等小消息仍由 RecordingManager
+  管理的 rosbag 子进程录制。
+- SQLite 使用 WAL + `synchronous=OFF`，这是吞吐与断电恢复的有意折中；启动时
+  自动认领 `rosbags/_staging/` 中断录制。
+- 录制期间持续审计图像 header 帧间隔和相机网络。停止后合并各子包，写入 live
+  header/network audit，并按配置自动同步宿主机；合并/同步完成前禁止开始下一条。
+- Jetson NX 默认录入原始 VIO 以及 Dashboard/重定位产生的全局 Pose。
 
-- `Refresh Topics` 按当前 DOMAIN 发现 live topic，按相机分组、支持整组勾选；
-- 自定义包名（默认 `insight_record_YYYYMMDD_HHMMSS`），Start/Stop 进程内 rosbag 录制；
-- 系统负载指示（1 分钟 load 对容器 CPU 配额，绿/黄/红提示掉帧风险）；
-- 输出目录优先级：CLI `--rosbag-dir` > `INSIGHT_ROSBAG_DIR` > `config/post_processing.json` > `rosbags/`；
-- **断电录制恢复**：存储用 WAL + `synchronous=OFF`（`config/rosbag_storage_sqlite3.yaml`），断电只丢最后几秒未刷盘数据、不会整包损坏；开机自动扫描 `rosbags/_staging/` 抢救断电孤儿（`RecordingManager.start_orphan_recovery`），已合并恢复的孤儿不会在下次开机重复处理。
+### 4.3 Bags 与回放（`/bags`）
 
-### 3.3 Bags 页（`/bags`）
+- 展示 bag 名称、体积、时长、消息/topic 数和完整性、评分状态。
+- 支持选择、删除、回放和跳转到下游任务。删除是永久操作，必须先由用户确认。
+- `check_bag.py --fast` 直接对 SQLite 做每 topic `COUNT/MIN/MAX(timestamp)` 聚合；
+  它不读取 CDR payload，也不能替代录制期间的 header live audit。
+- `/tf_static` 只要求至少一条；未配置 nominal rate 的 topic 只报告存在性，不作
+  丢帧结论。
 
-扫描 rosbag 目录 metadata.yaml：路径/大小/时长/消息与 topic 数/完整性(integrity)/评分(scored)/优化(optimized) 状态；支持删除、回放（playback，回放时 3D 页显示包内轨迹，Go Live 切回实时）。metadata.yaml 解析已切换为 libyaml `CSafeLoader`（较纯 Python 解析快约 10 倍），包数多时的列表刷新性能已明显改善；mtime 缓存暂未实现，仍是每次刷新全量重新解析。
+### 4.4 数据集导出（`/umi-dataset`）
 
-### 3.4 轨迹评分页（`/scoring`）
+- 默认格式为 LeRobot v3（HiFi-UMI profile）；Legacy UMI Zarr 只供旧训练栈兼容。
+- 统一 20 Hz；状态固定 20 维 `[right_10d, left_10d]`，每臂为
+  `xyz + rot6d + width`，缺失单臂写零并配有效性掩码。
+- LeRobot action 为下一时刻绝对状态。π0.5 等模型需要的相对动作由训练 adapter
+  产生，不污染标准归档。
+- 每个选中的 rosbag 生成一个独立数据集。支持按约 1 秒停顿自动切 episode，或
+  保持一 bag 一 episode。
+- 当前网页默认 224×224 下方操作区；可显式选 Original 或 384×384。
+- 只有导出器明确判定的质量不合格 bag 可以在导出工作流中自动删除；配置、标定、系统或
+  导出错误必须保留源 bag。
 
-单个 **Scoring** 按钮触发两步：先跑录制完整性校验（几秒出结论），报告保留显示，随后无论完整性结果如何都自动启动轨迹打分任务（两步曾是各自独立的按钮，2026-07-13 合并为一次点击）。
+### 4.5 评分（`/scoring`）
 
-**完整性校验**：对包内每个 topic 统计实收消息数、实测频率、丢失百分比、最大断口位置，与 `check_bag.py`/`analyze_bag` 引擎共用逻辑；结果落盘 `outputs/results/integrity/`，`/bags` 列表据此显示绿色 `complete` / 红色 `incomplete` / 灰色 `unverified` 徽章。
+- 完整性分析与轨迹质量评分使用共享后端任务，结果持久化到 `outputs/results/`。
+- 评分按 pose topic 报告协方差水平、坏段、可用比例和最终分数；完整性与轨迹
+  分数是两个结论，界面不得把二者混为一个指标。
 
-**轨迹打分**（对 rosbag 的 VIO 协方差做录制质量打分，面向训练数据整段 episode 消费）：
+### 4.6 Hand pose（`/handpose`）
 
-- 自动发现包内所有 `PoseWithCovarianceStamped` topic，逐路打分；
-- **主分**：协方差迹整体水平（log10 p50/p90 均值）经机群定标 logistic 映射（定标锚：本机群历史中位 ≈1.8e-4 → 75 分，σ=0.412 decade），分数呈钟形分布；
-- **尖峰罚分**（阈值 = 自身中位 ×8，按连续段分组）：瞬时（≤2 帧）每段 −1.5 封顶 −5；成段（≥3 帧）**每秒坏时长 −35 不封顶**；坏段 >1s 总分封顶 40（episode 作废）；
-- 输出分项明细：base_score、两类罚分、坏段数/时长/最长段、usable_fraction，前端卡片逐路展示；
-- 结果落盘 `outputs/results/scores/`。
+- 从 rosbag 离线提取 WiLoR hand pose，支持任务状态、结果复核和对应产物管理。
+- 当前只保留 WiLoR；已删除的 MediaPipe 实现不得重新出现在设置、文档或依赖中。
 
-### 3.5 轨迹优化页（`/optimization`，COLMAP 编译进镜像，开箱即用）
+### 4.7 轨迹优化（`/optimization`）
 
-选包 + 选相机 → 调 COLMAP pipeline（`looper-vio-colmap-handoff`）做视觉重建轨迹优化；进度/日志实时展示，结果 3D 对比原轨迹；run 结果持久化可重新加载。
+- 对选定 bag/相机启动离线视觉重建与 VIO 对齐，展示日志、进度和结果。
+- COLMAP 随 Jetson NX 发布镜像提供；运行产物保存在 `runs/` / `outputs/`，不入库。
 
-### 3.6 设置页（`/settings`）
+### 4.8 设置（`/settings`）
 
-- 每路相机 avatar 模型下拉框：**当前暂时锁定禁用**（disabled + "(locked)" 提示，2026-07-13），后端 API 保持可用，恢复入口是 `app.js` 里的 `AVATAR_MODEL_SWITCHING_LOCKED` 开关；模型缩放/旋转/偏移仍只能改配置文件生效；
-- **Stick-figure 模式全局开关**（2026-07-15 新增，见 3.1）：关闭时 3D 场景与该功能上线前完全一致（只有 GLB 模型）；
-- 夹爪开合跟踪（gripper tracking）开关与参数、手部关键点覆盖层开关；
-- 后端重启按钮（改需重启的配置后一键重启并自动等待回连）。
+- 管理 avatar、stick-figure、夹爪追踪、手部叠加及可热更新的定位配置。
+- avatar 切换当前开放。需要重启的配置由界面明确提示并提供后端重启入口。
+- Insight3 图像 mask 默认值为 0，运行中可热更新，不要求重启 localizer。
 
-### 3.7 Qt 原生监控窗口（宿主机）
+## 5. 建图与重定位
 
-`multi_camera_dashboard_qt.py` + `open_monitor_dashboard.sh`：精确左半屏（`Qt.X11BypassWindowManagerHint` 绕过 GNOME workarea 钳制），与右半屏 kiosk 3D 页拼成整屏监控台；支持 NV12 全彩解码。Kiosk 浏览器为 Firefox（镜像内置，非 root 用户运行以消除沙箱警告条）。
+Insight9 按关键帧构建稀疏地标。历史地标 PnP 通过三帧共识后形成回环边；SE(3)
+位姿图把闭环误差分配到历史关键帧，再按优化位姿重融合地标和分段修正 Path。
+对外最新 Pose 继续通过 EKF 平滑，避免观测到达单帧跳变。详见
+[Insight9 建图与回环检测](Insight9-建图回环检测)。
 
-### 3.8 部署与启动
+Dashboard 将两路 Insight3 图像各以 2 Hz 中继给 localizer，避免 localizer 再建
+全帧 DDS reader 与采集竞争。可靠 PnP 共识相对当前显示校正小于 0.15 m / 10°
+时由 EKF 平滑拉回，达到任一阈值时硬重定位；暂时看不到地图后保持最后校正，
+以 `vio_only` 模式继续 50 Hz 全局 pose。Jetson NX 同时发布 camera center 到
+左右 TCP 的静态 TF。详见 [Insight3 自适应重定位](Insight3-自适应重定位)。
 
-- `run_dashboard.sh`：`docker compose up -d` + 健康检查 + 相机数据等待（DDS stale participant 自动重启一次，watchdog 现在会先检查相机 USB 链路物理是否存在，避免"无相机的机器放 bag 回放"场景下误判掉线重启整个后端）；`--jetson` 额外拉起容器内 Firefox kiosk 全屏 3D 页；
-- 远程访问：SSH 隧道 `ssh -L 8765:localhost:8765`，不暴露端口；
-- 客户机升级：`deploy/update.sh <镜像tar>`，一键 load + 切版本 + 健康检查，旧镜像保留供 `--rollback`；全新设备首装、打包发布流程见[部署与发布手册](部署与发布手册)。
+## 6. 配置、部署与运维
 
-### 3.9 辅助工具
+- 所有设备共享 `main`。profile 只包含 `cameras.json` 和
+  `post_processing.json`；运行中的机器禁止随意切换 profile。
+- `jetson-nx` 默认使用 CycloneDDS、可靠图像 QoS、raw/no-payload 排除列表和
+  自动宿主机同步。
+- `insight-camera-network.service` 配置网卡；冷启动恢复由
+  `insight-camera-reboot.service` 完成。
+- Dashboard health 为 `/healthz`。WebRTC 和 hand overlay 日志分别位于
+  `outputs/webrtc_worker.log`、`outputs/hand_overlay_worker.log`。
+- SuperGlue TensorRT 首次冷编译约 15 分钟，engine volume 跨升级保留；这段
+  时间 Dashboard 可用，但全局轨迹尚未出现。
 
-| 工具 | 用途 |
-|---|---|
-| `scripts/monitor_camera_topics.py` | 三路相机 topic 接收健康度（fps/最大帧间隔/掉线计数） |
-| `scripts/reboot_cameras.sh` | 扫描 `169.254.x.x` 自动发现相机并批量重启；发现循环等到齐 `config/cameras.json` 里的相机数（或窗口耗尽）才继续，超时全部用单调 `SECONDS` 计时（不受 Jetson 无 RTC 电池导致的开机 NTP 跳表影响，2026-07-13 修复）；boot 时由 `insight-camera-reboot.service` 自动跑一次 |
-| `scripts/traj_score.py` | 评分命令行版（同 3.4 引擎） |
-| `scripts/check_bag.py` | 完整性校验命令行版（同 3.4 引擎） |
-| `scripts/gripper_tracking.py` / `gripper_calibrate.py` | 夹爪张合识别与标定 |
-| `looper_cli/` | 相机设备 OTA/管理 CLI（含批量固件升级脚本） |
+## 7. 数据与版本控制边界
 
-## 4. 非功能需求
-
-- **性能**：WS ~15Hz、payload 已做精度截断（新增字段注意别撑回去）；3D 渲染循环限速 20fps + 硬件缩放 1.4；图像走独立 HTTP/WebRTC 通道，WebRTC 编码前 VIC 硬件降采样到 540px 宽；后端 CPU 分解统计（perf_tracker）每 10s 打印；bag 发送侧/接收侧 UDP 内核缓冲均已调至 64MB（发送侧遗漏过一次，导致回放限速在 4-8fps，已修复）；`netdev_max_backlog` 从默认 1000 调到 8192（修复高频 IMU 话题分散丢帧，2026-07-14）；以上宿主机 sysctl 调优均写入 `host_setup.sh` 幂等检查。
-- **可靠性**：容器 `restart: unless-stopped`；WS 假死重连；DDS stale participant 自动重启（开机 + 会话中途掉线均覆盖，且门控在相机链路物理存在时才触发）；断电录制恢复（WAL + 开机孤儿扫描）。
-- **可运维**：健康检查 `/healthz`；worker/kiosk 日志和评分结果落盘；运行时产物不入库；开机相机重启服务日志 `journalctl -u insight-camera-reboot.service -b`。
-- **安全**：仅本机端口 + SSH 隧道访问，无公网暴露。
-
-## 5. 数据与产物
-
-| 路径 | 内容 | 是否入库 |
+| 路径 | 内容 | 入库 |
 |---|---|---|
-| `rosbags/` | 录制数据包（含 `_staging/` 断电孤儿暂存区） | 否 |
-| `outputs/results/{integrity,scores,optimized}/` | 完整性/评分/优化产物 | 否 |
-| `config/cameras.json` | 当前设备的机群、图像与全局 pose topic 配置 | 否（由 profile 生成） |
-| `config/rosbag_storage_sqlite3.yaml` | 录制存储参数（WAL + synchronous=OFF） | 是 |
-| `web_dashboard/dist/` | 前端构建产物 | 是 |
+| `config/devices/<profile>/` | 可发布 profile 模板 | 是 |
+| `config/cameras.json` 等 live config | 当前机器配置 | 否 |
+| `rosbags/`、`runs/`、`outputs/`、`data/` | 录制和派生产物 | 否 |
+| `web_dashboard/src/` | 前端源码 | 是 |
+| `web_dashboard/dist/` | 后端直接服务的构建产物 | 是，必须由 `build.js` 生成 |
 
-## 6. 质量要求与验收基线
+## 8. 验收基线
 
-- 每次代码改动必须真实端到端验证（真实后端 API/WS、Playwright 无头页面 0 console error、rclpy 接真实话题）；测试脚本存 `~/workspaces/insight_capture_tests/`，不入库；
-- 评分验收：机群历史分布呈钟形（非两极化），尖峰案例按瞬时/成段正确分档；
-- 录制验收：`check_bag.py` / 完整性校验全 topic 丢帧率 ≤0.5%；新设备首次部署后应实测录一段完整校验通过再交付；
-- 每次功能/修复推送后同步 wiki 变更日志（做了什么/为什么/怎么验证），改动涉及使用方式时同步更新[使用手册](使用手册)。
+- 后端：目标 API/WS 和真实 ROS 数据路径可用，worker health 正常，无重启循环。
+- 录制：选择的 topic 存在；图像 live audit、网络审计和停止合并结果一致；
+  `_staging` 不遗留未说明的失败产物。
+- 前端：`/3d`、`/recording`、`/bags`、`/umi-dataset`、`/scoring`、
+  `/handpose`、`/optimization`、`/settings` 均能加载且无控制台错误。
+- 前端源码变更必须执行 `node web_dashboard/build.js` 并同时提交 src/dist。
+- 建图厘米级精度、Insight3 大漂移找回和双臂数据可训练性必须用真实相机与独立
+  控制点验证；合成测试不能替代现场结论。
 
-## 7. 已知限制与后续方向
+## 9. 当前限制
 
-- 评分公式本身只用 VIO 自报协方差，尚无完整性分量（消息率/掉线间隙）与平滑度分量（jerk 异常）——完整性校验目前是独立于打分公式的一道检查（3.4），操作上已合并到同一次点击，但两者数值互不影响；训练管线若改切片消费，可用 `usable_fraction` 输出坏段占比供避开；
-- Bags 页列表已换 libyaml 解析（约 10 倍提速），mtime 缓存方案仍未实现，包数极多时仍是全量重新解析；
-- **3D 手部骨架左右手方向不保证正确**：手部检测本身的左右分类逐帧不稳定，平滑/防抖只解决了"钉住哪个标签"，钉住的标签未必对应物理左右手（镜像概率不为零）；如需精确对应需要额外的位置类信号（如手在头部相机画面中的位置），见 [Changelog 2026-07-15](Changelog-2026-07)。
+- `insight3_b` 尚缺可靠夹爪宽度标定，双臂 LeRobot 导出会安全失败；禁止用默认
+  常数绕过。
+- Insight9 位姿图已有合成回归与在线接线验证，但正式厘米级结论仍需真实小闭环、
+  长闭环和独立固定点测量。
+- 显示用 2D 手部关键点没有真实深度，3D 骨架的左右分类与合成深度不能当作精密
+  机器人状态使用。

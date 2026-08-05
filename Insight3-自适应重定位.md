@@ -1,5 +1,8 @@
 # Insight3 自适应重定位
 
+> 当前基线：2026-08-05。该 localizer 自 v2.0.0 起随客户发布运行；Insight9
+> 稀疏地图是唯一在线基准，旧 AprilTag 在线对齐已删除。
+
 ## 目标
 
 Insight3 的重定位不再把所有修正都固定交给 EKF 缓慢收敛。通过三帧 PnP 共识
@@ -10,6 +13,21 @@ Insight3 的重定位不再把所有修正都固定交给 EKF 缓慢收敛。通
 
 大小修正分流不会降低描述子匹配、PnP-RANSAC 或三帧一致性要求；只有已经通过
 原有几何和时间验证的观测才会进入该判断。
+
+## 数据路径与负载边界
+
+Dashboard 复用已有图像订阅，把 `insight3_a` / `insight3_b` 图像各以 2 Hz
+中继给 localizer。localizer 不再为两路全帧图像建立额外 DDS reader，避免与
+录制、预览和 WebRTC 竞争。SuperGlue 特征匹配通过共享 Unix IPC worker 执行。
+
+Jetson NX 同时发布：
+
+```text
+insight3_a_global_camera_center -> right_tcp
+insight3_b_global_camera_center -> left_tcp
+```
+
+这是当前 profile 的实测静态外参；其他 profile 必须按机械尺寸独立标定。
 
 ## 判断规则
 
@@ -94,6 +112,9 @@ insight3_a hard relocalization 1: 0.812 m / 4.20 deg
 
 New map 或设备 VIO 时间戳复位会清空 EKF、共识、Path 和直跳计数。
 
+Insight3 图像 mask 默认值为 0，可从 Dashboard 设置热更新，不需要重启
+localizer。mask 只改变参与特征匹配的图像区域，不放宽 PnP 或三帧共识门槛。
+
 ## 验证边界
 
 合成检查覆盖：
@@ -104,7 +125,8 @@ New map 或设备 VIO 时间戳复位会清空 EKF、共识、Path 和直跳计�
 - 直跳后协方差清零。
 - 没有新 PnP 观测时，已有校正保持不变。
 
-实机 localizer 已正常加载，两路状态均发布 `0.15 m / 10°` 生效阈值，图像、
-地图和 SuperPoint 推理链路正常。现场相机尚未实际执行“大幅飞走、重新对准
-地图并连续三帧定位”的动作，仍需用真实操作确认直跳时机和阈值是否符合使用
-体验。
+实机 localizer 已正常加载，两路状态均发布 `0.15 m / 10°` 生效阈值，2 Hz
+图像中继、地图和 SuperPoint 推理链路正常。正式验收仍需现场执行“大幅飞走、
+重新对准地图并连续三帧定位”，同时测量找回误差并确认直跳时机符合操作体验。
+
+相关专题：[Insight9 建图与回环检测](Insight9-建图回环检测)。

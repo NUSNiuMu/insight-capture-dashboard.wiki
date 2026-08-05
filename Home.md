@@ -1,37 +1,50 @@
 # Insight Capture Dashboard — 文档中心
 
-实时多相机监控仪表盘：多路相机图像 + 全局建图/重定位轨迹 3D 显示。运行在 Jetson 上，Docker 部署。
+运行在 Jetson 上的多路 Insight 相机训练数据采集工作站：实时画面、统一世界系
+3D 轨迹、rosbag 录制与完整性审计、数据筛选，以及 LeRobot/UMI 数据集导出。
+
+## 使用与部署
+
+- [使用手册](使用手册) — 日常监控、录制、Bags、数据集导出和故障排查；与主仓库
+  `docs/USAGE.md` 同步
+- [部署与发布手册](部署与发布手册) — 开发 compose、客户发布包、升级、回滚和
+  新设备准备；与主仓库 `docs/DEPLOYMENT.md` 同步
+- [本地助手工作须知](CLAUDE-md工作须知) — 应同步到本地未跟踪的
+  `AGENTS.md` / `CLAUDE.md` 的工程约束
+- [产品需求文档（PRD）](产品需求文档-PRD) — 当前产品范围、架构和验收基线
+
+## 功能专题
+
+- [Insight9 建图与回环检测](Insight9-建图回环检测) — 稀疏地图、历史地标 PnP、
+  SE(3) 位姿图和历史地图重融合
+- [Insight3 自适应重定位](Insight3-自适应重定位) — 双路 2 Hz 重定位、大漂移直跳、
+  小漂移 EKF 平滑和 `vio_only` 保持
+- [LeRobot 与 UMI 数据集导出](LeRobot-与-UMI-数据集导出) — 20 Hz 数据布局、
+  episode 切分、图像模式、质量删除边界和标定要求
+
+旧 AprilTag 在线对齐、MediaPipe hand pose、Qt 双窗口和 A/B 分屏 kiosk 均已从
+当前产品移除。当前本机显示是单个 Firefox kiosk；离线 Hand pose 只使用 WiLoR。
 
 ## 变更日志
 
-按月分页，每条记录包含：做了什么、为什么、怎么验证的。
+按月记录“做了什么、为什么、如何验证”。历史条目保留当时状态；如果功能后来
+撤销，以较新的条目和上述专题页为准。
 
 - [Changelog 2026-08](Changelog-2026-08)
 - [Changelog 2026-07](Changelog-2026-07)
 
-## 专题文档
+## 设备 profile
 
-（随功能演进逐步补充）
+所有设备共享 `main` 的同一份代码。设备差异只允许位于
+`config/devices/<profile>/{cameras.json,post_processing.json}`，由
+`scripts/select_device.sh <jetson-nx|lite|lite-779>` 选择。不要在正在录制的
+机器上切换 profile。
 
-- [产品需求文档（PRD）](产品需求文档-PRD) — 全模块功能与需求总览
-- [使用手册](使用手册) — 日常使用/采集流程/故障排查，镜像自仓库 `docs/USAGE.md`
-- [CLAUDE.md 工作须知](CLAUDE-md工作须知) — 其他设备用 Claude Code 开发时下载到项目根目录
-- [部署与发布手册](部署与发布手册) — 开发者打包 / 使用者升级 / 全新设备部署，含使用者路径的 JetPack/docker/nvidia-container-runtime 前置条件核对命令，镜像自仓库 `docs/DEPLOYMENT.md`
-- [Insight9 建图回环检测](Insight9-建图回环检测) — 历史地标 PnP、三帧共识、`map -> odom` EKF 平滑与当前边界
-- [Insight3 自适应重定位](Insight3-自适应重定位) — 大漂移立即跳回、小漂移 EKF 平滑及可调阈值
+| profile | 相机机群 | 图像流 | 发布用途 |
+|---|---|---|---|
+| `jetson-nx` | insight3_a / insight3_b + insight9_a | Insight3 `infra1` | 正式客户发布 |
+| `lite-779` | insight7_a / insight7_b / insight9_a | `color_compressed` | 内部开发 |
+| `lite` | insight3_a / insight3_b | `infra1` | 内部开发 |
 
-## 设备与部署对照
-
-> 2026-07-13 起：不再是"一个设备一个 git 分支"——`main` 是唯一代码分支，三台设备的
-> 差异收敛到 `config/devices/<name>/` 下的 config profile，用 `scripts/select_device.sh
-> <name>` 切换。`deploy/lite`、`deploy/lite-779` 已经不是分支名，只是 profile 名（历史
-> 上曾经是分支，实际审计发现两边代码早已被 main 反向吸收，没有丢东西）。
-
-| 设备 profile | 部署机器 | 相机机群 | 图像流 | 是否打正式发布镜像 |
-|---|---|---|---|---|
-| `jetson-nx` | Orin NX | insight3_a / insight3_b（红外）+ insight9_a | `infra1` | 是——COLMAP 镜像内编译、WebRTC 硬件显示、断电录制恢复 |
-| `lite-779` | 779（Jetson，开发机） | insight7_a / insight7_b / insight9_a（彩色） | `color_compressed` | 否，仅开发机本地 config |
-| `lite` | 另一台开发机 | insight3_a / insight3_b（红外） | `infra1` | 否，仅开发机本地 config |
-
-三个 profile 只应该在 `config/devices/<name>/{cameras.json,post_processing.json}`
-不同；代码只有一份（`main`），不再需要跨分支 cherry-pick。
+客户发布自 v2.0.0 起包含 SuperGlue 推理、Insight9 稀疏建图和 Insight3 全局
+重定位；Insight9 稠密建图与 RViz 仍只用于内部验证。

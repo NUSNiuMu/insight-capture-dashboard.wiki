@@ -4,6 +4,38 @@
 
 ---
 
+## 2026-08-05 · 全量手册与 Wiki 专题文档校准
+
+**提交**：`6265ae6`（`docs/manual-refresh-20260805`）
+
+### 做了什么
+
+- 逐份对照当前 `main`，更新主仓库 13 份 README/使用/部署/工程/建图/数据集/CLI
+  手册；补齐八个页面、进程内图像录制、轨迹增量 WebSocket、独立媒体 worker、
+  Insight9 位姿图、Insight3 2 Hz 重定位中继和 LeRobot v3 标准归档。
+- 重写 Wiki PRD 与本地助手工作须知，同步使用/部署手册；新增 LeRobot/UMI 专题，
+  更新建图与重定位专题和 Home 导航。
+- 明确旧 AprilTag 在线对齐、MediaPipe hand pose、Qt 双窗口与 A/B 分屏 kiosk 已删除；
+  给 8 月 4 日双 Firefox 实验条目标注 `ff34469` 同日完整撤销。
+- 修正 Bags 当前只展示完整性/评分状态、`check_bag --fast` 的 SQLite 聚合语义、
+  224×224 默认导出、质量拒绝自动删除边界、CLI 2.0.0 命令/API 和 v2.0.x 发布示例。
+
+### 为什么
+
+- 多轮功能拆分、发布范围变化和功能撤销后，旧手册仍混有单体 `app.js`、540 px
+  WebRTC、额外图像 rosbag reader、旧发布标签与已撤销 kiosk 等描述，现场操作和
+  后续开发容易据此走错路径。
+- Wiki 使用/部署镜像页已与仓库源文档漂移，需要重新建立同步基线。
+
+### 怎么验证的
+
+- 主仓库与 Wiki 的 Markdown 相对链接均通过检查，代码围栏成对，`git diff --check`
+  无空白错误；Wiki 使用/部署页与仓库源仅保留导航链接差异。
+- Looper CLI 文档中的 112 条命令示例全部通过 argparse 解析，`--version` 返回 2.0.0；
+  六份 profile JSON 均通过解析。
+- 运行容器内 `/healthz`、八个页面和 cameras、image capabilities、mapping、recording、
+  UMI export 等只读 API 均返回 HTTP 200；SuperGlue 服务 health 为 healthy。
+
 ## 2026-08-05 · Insight9 关键帧位姿图与历史地标重融合
 
 **提交**：`4538763`（`main`）
@@ -142,9 +174,13 @@
 - Shell 语法、Python 编译、JSON、核心 gap/network/catalog 断言、合包/同步启动互斥、
   systemd 启用与顺序、三台设备 CycloneDDS 状态均通过验证。
 
-## 2026-08-04 · 双 Firefox 无缝拼接 A/B 模式
+## 2026-08-04 · 双 Firefox 无缝拼接 A/B 模式（已撤销）
 
 **提交**：`51f93bf`（`main`）
+
+> **后续状态**：该实验在同日由 `ff34469` 完整撤销。相机墙页面、kiosk 状态
+> API、双 Firefox supervisor、依赖和开关均已删除；当前产品只使用单 Firefox
+> kiosk。下文保留的是当时的实验记录，不代表现行功能。
 
 ### 做了什么
 
