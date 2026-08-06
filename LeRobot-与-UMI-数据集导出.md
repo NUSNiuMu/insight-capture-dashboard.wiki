@@ -29,6 +29,8 @@ bimanual_20d = [left_10d, right_10d]
 ```
 
 - 位置是米制绝对 EE 位置；rot6d 为旋转矩阵前两行；夹爪是米制物理开口宽度。
+- 双臂布局的左右 pose 来自 `/insight_global/.../pose`，转换 camera center → TCP 后保存在
+  `insight9_map` 全局坐标系；单臂布局使用所选 Insight3 自身的 VIO 坐标系。
 - 手别由相机配置中的 `teleop_role` 决定，不依赖设备名称后缀。
 - TCP 坐标系由 `tcp_frame_id` 明确指定，左右手使用相同右手坐标系，不镜像左手。
 - 所有 state/action 数值必须有限；缺失值写有限占位，并用逐维 validity 标为 false。
@@ -42,9 +44,9 @@ TCP 定义和 Jetson NX 外参见主仓库 `docs/UMI_TCP_FRAMES.md`。
 
 - `Auto-split` 在约 1 秒停顿处切分 episode。
 - `One rosbag` 保持一条 bag 对应一个 episode。
-- 网页当前默认 `224×224`：先取水平居中、底部对齐的最大正方形操作区，再等比
-  缩放，避免 portrait 画面被拉伸。640×544 输入对应 ROI `[0,96,544,544]`。
-- `384×384` 使用同样裁剪规则；`Original` 显式保留各路原始分辨率。
+- 网页当前默认 `Original`，保留各路原始分辨率。
+- 显式选择 `224×224` 或 `384×384` 时，先取水平居中、底部对齐的最大正方形操作区，
+  再等比缩放，避免 portrait 画面被拉伸。640×544 输入对应 ROI `[0,96,544,544]`。
 - 单臂视频键为 `right_wrist_0_rgb`；双臂键固定为 `base_0_rgb`、
   `left_wrist_0_rgb`、`right_wrist_0_rgb`。NV12 腕部图必须保留 Y/UV 色度并完整解码为
   三通道 RGB，不能复用夹爪检测的亮度快速路径。
