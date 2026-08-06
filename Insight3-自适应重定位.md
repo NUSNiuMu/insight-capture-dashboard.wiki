@@ -112,8 +112,9 @@ insight3_a hard relocalization 1: 0.812 m / 4.20 deg
 
 New map 或设备 VIO 时间戳复位会清空 EKF、共识、Path 和直跳计数。
 
-Insight3 图像 mask 默认值为 0，可从 Dashboard 设置热更新，不需要重启
-localizer。mask 只改变参与特征匹配的图像区域，不放宽 PnP 或三帧共识门槛。
+Insight3 图像 mask 默认值为 0.2，即屏蔽两路图像底部 20%；可从 Dashboard 设置
+热更新，不需要重启 localizer，设为 0 可关闭。mask 只改变参与特征匹配的图像区域，
+不放宽 PnP 或三帧共识门槛。
 
 ## 验证边界
 
