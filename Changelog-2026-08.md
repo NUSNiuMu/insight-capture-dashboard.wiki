@@ -4,6 +4,34 @@
 
 ---
 
+## 2026-08-06 · LeRobot 绝对 EE 数据契约
+
+**提交**：`fdb0d44`（`main`）
+
+### 做了什么
+
+- 单臂 state/action 改为 10D；双臂改为 `[左10D, 右10D]`，每臂均为绝对
+  `xyz + rotation_6d + gripper_width_m`。
+- action 保存下一帧绝对目标，末帧复用当前 state 作有限占位且 `action_valid` 全 false；
+  NaN/Inf 输入统一替换为有限占位并逐维标无效。
+- 视频键改为单臂 `right_wrist_0_rgb`，双臂 `base_0_rgb`、`left_wrist_0_rgb`、
+  `right_wrist_0_rgb`；新增统一 state 时间戳、各相机真实时间戳和逐路 validity。
+- 明确 640×544 输入先裁 `[0,96,544,544]` 再缩放到 224×224；训练 adapter 必须在
+  normalization 前以当前 `T0` 为统一参考转换未来 action chunk。
+
+### 为什么
+
+- 旧格式固定 20D、按右后左排列且末帧 action 被误标有效，不符合当前单/双臂模型契约。
+- 旧视频键和仅有合成帧时间戳无法表达三路视频的真实采集时刻及同步缺失。
+
+### 怎么验证的
+
+- 合成测试覆盖 10D/20D、左右顺序、rot6d、NaN/Inf 占位、末帧 mask、Parquet 字段、
+  H.264/yuv420p 和 ROI 像素；无头页面加载、动态布局提示、API 与控制台均正常。
+- 实际单臂 rosbag 成功导出 105 帧：state/action 全有限且 next-state 关系成立，视频为
+  224×224、20 FPS、H.264/yuv420p，ROI、相机 timestamp 和 validity 字段均符合契约。
+- 实际双臂 bag 因现场 `insight3_b` 缺少有效夹爪标定被安全拒绝，未生成或删除数据。
+
 ## 2026-08-05 · 默认关闭建图调试 Topic
 
 **提交**：`82bb3ef`（`main`）

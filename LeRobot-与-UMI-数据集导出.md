@@ -1,7 +1,7 @@
 # LeRobot 与 UMI 数据集导出
 
-> 当前基线：2026-08-05。入口为 Dashboard `/umi-dataset`；标准归档格式为
-> LeRobot v3（HiFi-UMI profile），UMI Zarr 仅用于旧训练栈兼容。
+> 当前基线：2026-08-06。入口为 Dashboard `/umi-dataset`；标准归档格式为
+> LeRobot v3 绝对 EE 目标，UMI Zarr 仅用于旧训练栈兼容。
 
 ## 工作流
 
@@ -21,19 +21,20 @@ outputs/umi_datasets/<bag>_umi/
 
 ## LeRobot v3 数据布局
 
-标准状态固定为 20 维：
+单臂状态为 10 维，双臂状态为 20 维：
 
 ```text
-[right_10d, left_10d]
-right_10d / left_10d = xyz + rot6d + width
+single_arm_10d = xyz + rot6d + width
+bimanual_20d = [left_10d, right_10d]
 ```
 
-- 位置和夹爪宽度单位为米。
+- 位置是米制绝对 EE 位置；rot6d 为旋转矩阵前两行；夹爪是米制物理开口宽度。
 - 手别由相机配置中的 `teleop_role` 决定，不依赖设备名称后缀。
 - TCP 坐标系由 `tcp_frame_id` 明确指定，左右手使用相同右手坐标系，不镜像左手。
-- 单臂录制仍保留固定 20 维布局；缺失的一臂写零，并用有效性掩码表示缺失。
-- action 是下一时刻绝对状态。π0.5 等模型所需的相对动作和输入字段映射由训练
-  adapter 处理，不在归档文件中固化。
+- 所有 state/action 数值必须有限；缺失值写有限占位，并用逐维 validity 标为 false。
+- `action[t] = T[t+1]`，末帧复用当前 state 作占位且 `action_valid` 全 false。
+- 训练 adapter 在 normalization 前，以当前 `T0` 为统一参考计算每个未来绝对目标
+  `inv(T0) @ T[k+1]`；不得使用相邻未来帧之间的 sequential delta。夹爪保持未来绝对宽度。
 
 TCP 定义和 Jetson NX 外参见主仓库 `docs/UMI_TCP_FRAMES.md`。
 
@@ -42,8 +43,12 @@ TCP 定义和 Jetson NX 外参见主仓库 `docs/UMI_TCP_FRAMES.md`。
 - `Auto-split` 在约 1 秒停顿处切分 episode。
 - `One rosbag` 保持一条 bag 对应一个 episode。
 - 网页当前默认 `224×224`：先取水平居中、底部对齐的最大正方形操作区，再等比
-  缩放，避免 portrait 画面被拉伸。
+  缩放，避免 portrait 画面被拉伸。640×544 输入对应 ROI `[0,96,544,544]`。
 - `384×384` 使用同样裁剪规则；`Original` 显式保留各路原始分辨率。
+- 单臂视频键为 `right_wrist_0_rgb`；双臂键固定为 `base_0_rgb`、
+  `left_wrist_0_rgb`、`right_wrist_0_rgb`。腕部红外图转为 `R == G == B` 的三通道 RGB。
+- Parquet 保存统一 state 时间戳、各相机真实 rosbag 时间戳和逐路 validity。超出同步
+  容差的图像保留占位但标为无效，不能作为有效观测。
 
 修改默认图像模式前应确认训练 adapter、存储预算和模型输入要求，不能只因为
 “分辨率更高”就改变标准归档。
@@ -70,4 +75,4 @@ Bags 页核对目录和体积。
 - 当前 `insight3_b` 尚缺可靠夹爪宽度标定，因此双臂 LeRobot 导出会安全失败。
   完成标定并人工复核开合曲线与 overlay 前，不应绕过该检查。
 - 导出成功不等于数据可训练；仍需抽查时序、episode 切分、图像方向、TCP 轴、
-  夹爪宽度范围和缺失臂掩码。
+  夹爪宽度范围、逐维 state/action mask 和逐路图像 mask。
