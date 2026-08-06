@@ -46,7 +46,8 @@ TCP 定义和 Jetson NX 外参见主仓库 `docs/UMI_TCP_FRAMES.md`。
   缩放，避免 portrait 画面被拉伸。640×544 输入对应 ROI `[0,96,544,544]`。
 - `384×384` 使用同样裁剪规则；`Original` 显式保留各路原始分辨率。
 - 单臂视频键为 `right_wrist_0_rgb`；双臂键固定为 `base_0_rgb`、
-  `left_wrist_0_rgb`、`right_wrist_0_rgb`。腕部红外图转为 `R == G == B` 的三通道 RGB。
+  `left_wrist_0_rgb`、`right_wrist_0_rgb`。NV12 腕部图必须保留 Y/UV 色度并完整解码为
+  三通道 RGB，不能复用夹爪检测的亮度快速路径。
 - Parquet 保存统一 state 时间戳、各相机真实 rosbag 时间戳和逐路 validity。超出同步
   容差的图像保留占位但标为无效，不能作为有效观测。
 
