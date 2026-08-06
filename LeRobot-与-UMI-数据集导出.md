@@ -73,7 +73,7 @@ Bags 页核对目录和体积。
   必须与物理设备一致。
 - Jetson NX 已配置 camera center 到左右 TCP 的静态平移；其他 profile 不能复用
   其机械尺寸，必须现场标定。
-- 当前 `insight3_b` 尚缺可靠夹爪宽度标定，因此双臂 LeRobot 导出会安全失败。
-  完成标定并人工复核开合曲线与 overlay 前，不应绕过该检查。
+- 当前 `insight3_a` 与 `insight3_b` 使用同一组实测夹爪像素/米制宽度标定；任一路
+  标定缺失或无效时，双臂 LeRobot 导出仍会安全失败。
 - 导出成功不等于数据可训练；仍需抽查时序、episode 切分、图像方向、TCP 轴、
   夹爪宽度范围、逐维 state/action mask 和逐路图像 mask。
