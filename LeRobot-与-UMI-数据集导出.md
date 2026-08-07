@@ -74,6 +74,29 @@ TCP 平移连续性门分两步判断：先找超过 5 cm 的候选步长，再�
 这是为了避免把可修复的环境问题误判成坏数据，同时确保质量拒绝不会自动删除原始录制。
 需要永久清理时仍应在 Bags 页核对目录和体积后手工删除。
 
+## Ego 三视角、仅头部手姿交付
+
+专项 Ego 交付使用 `scripts/ego_lerobot_export.py`，与上面的机器人 TCP/夹爪训练导出相互
+独立。它交付头部、左腕、右腕三路图像，但仅在头部 RGB 上运行 WiLoR；腕部流只作为同步
+上下文和高精度相机中心位置约束，不生成腕部手势检测。动作裁剪和多段标注保存在
+`config/dataset_schemas/*.json`。
+
+```bash
+docker exec insight-dashboard python3 scripts/ego_lerobot_export.py \
+  rosbags/<bag> outputs/lerobot_datasets/ego_hand/<name> \
+  --spec config/dataset_schemas/<annotation>.json
+```
+
+相机左右角色只读取 `teleop_role`。当前物理映射为 `insight3_b → left_hand`、
+`insight3_a → right_hand`；`/tf_static` 中父子 frame 含 `tcp` 的变换不会进入交付。
+WiLoR 原始 handedness 保留，腕部相机中心投影仅用于拒绝明显离群伪标，之后再以保守的
+单帧轨迹连续性规则修正明显左右身份误标，所有剔除和纠正写入 keyframes/manifest。
+
+缓存按 rosbag 指纹、裁剪、相机配置、模型文件和质量阈值确定。相同输入复用最终缓存；
+任务文本或动作段变化时复用基础视觉/手姿缓存，只重写标注和 overlay。首次转换仍需实际
+推理和 H.264 编码。`--hand-backend module:factory` 可接入其他模型，factory 输出统一的
+2D/3D 关键点、手腕姿态、MANO 参数、置信度与 handedness，后续处理无需修改。
+
 ## 采集前检查与当前限制
 
 - 两路手持相机的 `teleop_role`、`tcp_frame_id`、全局 pose 和 gripper width
