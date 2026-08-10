@@ -1,13 +1,14 @@
 # LeRobot 与 UMI 数据集导出
 
-> 当前基线：2026-08-06。入口为 Dashboard `/umi-dataset`；标准归档格式为
-> LeRobot v3 绝对 EE 目标，UMI Zarr 仅用于旧训练栈兼容。
+> 当前基线：2026-08-10。入口为 Dashboard `/umi-dataset`；标准归档格式为
+> 自动识别 UMI 夹爪或 Ego 手姿的 LeRobot v3，UMI Zarr 仅用于旧训练栈兼容。
 
 ## 工作流
 
 1. 在 Bags 或数据集页面选择已经停止录制、完成合并的 rosbag。
-2. 选择 LeRobot 或 Legacy UMI、任务名、episode 模式和图像模式。
-3. 导出器把图像、TCP pose 和夹爪宽度统一对齐到 20 Hz。
+2. 选择 LeRobot 或 Legacy UMI，并填写任务名；episode、布局和图像模式用于夹爪路线。
+3. LeRobot 先抽样腕部图像检测 UMI ArUco ID 1/0。重复检测到双标记时，把图像、TCP
+   pose 和夹爪宽度对齐到 20 Hz；均无双标记时，走 30 Hz 三视角 Ego 手姿推理。
 4. 查看任务日志，并抽查视频、Parquet/Zarr 元数据、episode 边界与有效性掩码。
 
 每个源 rosbag 生成一个独立目录：
@@ -76,8 +77,9 @@ TCP 平移连续性门分两步判断：先找超过 5 cm 的候选步长，再�
 
 ## Ego 三视角、仅头部手姿交付
 
-专项 Ego 交付使用 `scripts/ego_lerobot_export.py`，与上面的机器人 TCP/夹爪训练导出相互
-独立。它交付头部、左腕、右腕三路图像，但仅在头部 RGB 上运行 WiLoR；腕部流只作为同步
+Dataset 页面会在未检测到夹爪双标记时自动调用 `scripts/ego_lerobot_export.py`。自动模式
+使用整条 rosbag、页面任务文本和单动作段；需要精细裁剪或多段语义标注时仍使用下述命令与
+版本化 spec。它交付头部、左腕、右腕三路图像，但仅在头部 RGB 上运行 WiLoR；腕部流只作为同步
 上下文和高精度相机中心位置约束，不生成腕部手势检测。动作裁剪和多段标注保存在
 `config/dataset_schemas/*.json`。
 
