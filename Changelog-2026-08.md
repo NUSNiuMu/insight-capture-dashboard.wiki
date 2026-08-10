@@ -4,6 +4,35 @@
 
 ---
 
+## 2026-08-10 · 清理本地报告与遗留代码
+
+**提交**：`4b0b264`（`main`）
+
+### 做了什么
+
+- 删除仓库根目录中未跟踪的报告 PDF、两组报告素材和 dashboard 预览截图，共约 7.7 MiB；
+  `.dockerignore` 同步加入精确规则，避免同类本地产物进入客户镜像。
+- 删除未被文档、发布包或代码引用的 Looper OTA CLI v1 单体实现（968 行）；现行 v2
+  模块化入口 `looper_cli/looper_cli.py` 保持不变。
+- 删除未调用的 LeRobot 缓存函数、Optimization 页面局部函数，以及已无 DOM/JS 引用的
+  旧指标卡、能力列表和 3D 顶栏样式；同步重建前端 `dist`。
+- 清除源码目录内 Python `__pycache__` 和 pytest 缓存；兼容 facade、独立运维 CLI、live
+  配置、rosbags、runs、outputs 和 release 产物均未删除。
+
+### 为什么
+
+- 本地审查产物既污染工作树，又可能随 Docker `COPY .` 被烘入发布镜像；旧 OTA v1 与现行
+  v2 重复且不参与发布，继续保留只会增加维护和误用风险。
+- 代码清理以“无入口、无导入、无文档/发布引用”为门槛，避免把动态入口或兼容接口误判为
+  死代码。
+
+### 怎么验证的
+
+- 容器内完整 9 项 `unittest` 通过；现行 Looper CLI 返回 `2.0.0`，Compose 配置解析通过。
+- 执行 `node web_dashboard/build.js` 并检查 JavaScript 语法；Chromium 无头加载
+  `/optimization` 与 `/3d` 均完整生成 DOM，未发现脚本异常。
+- `git diff --check`、报告/缓存残留扫描通过，Dashboard `/healthz` 保持正常。
+
 ## 2026-08-10 · 回放期间禁用相机断流看门狗
 
 **提交**：`0439503`（`main`）
