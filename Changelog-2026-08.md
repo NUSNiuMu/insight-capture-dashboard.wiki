@@ -4,6 +4,65 @@
 
 ---
 
+## 2026-08-10 · Insight9 单目 MediaPipe Full 实时手部追踪稳定化
+
+**状态**：`insight9_qr_hand_tracker` 工作区实现，尚未合入
+`insight-capture-dashboard` 的 `main`
+
+### 做了什么
+
+- 将实时手部推理默认链路固定为本地 MediaPipe Hand Landmarker Full Task：模型文件
+  `models/hand_landmarker.task` 的 SHA256 为
+  `fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1`，包内为 Full 版
+  `hand_detector.tflite` 与 `hand_landmarks_detector.tflite`；不在线下载权重。
+- 默认使用 CPU/XNNPACK、`VIDEO` 模式、最多 2 只手，检测/存在/跟踪置信度均为 0.5；输入为
+  `/insight9_a/camera/color/image_rect_raw/compressed` 解码后的整幅 RGB，并将 ROS 图像消息
+  时间戳传给 `detect_for_video`。MediaPipe 直接处理原始宽高，不再先 letterbox 到 512×512。
+- 默认后端由 TensorRT 改为 MediaPipe，UMI ArUco 检测与米制融合默认关闭；常规流程明确为
+  “单路 RGB → 手掌检测 → 21 点手部姿态 → 视频时序跟踪”。该实时链路没有使用双目或
+  WiLoR，`world_landmarks` 仍是单目网络估计的手部相对三维结构。
+- 固定 Ubuntu x86_64 参考依赖为 Python 3.10.12、MediaPipe 0.10.35、OpenCV 5.0.0.93、
+  NumPy 2.2.6 和 rosbags 0.11.3；Jetson aarch64 因官方 0.10.35 无对应 wheel，保留加载
+  同一 Task 权重的兼容依赖清单。README、Docker、Compose、入口脚本和模型校验同步更新。
+- 针对“骨架比视频慢半拍”，在浏览器端加入有界手掌速度前向预测：以推理端到端延迟减去
+  WebRTC jitter buffer、浏览器解码和传输预算得到补偿时长，每个视频帧重新绘制骨架；预测
+  时长、速度和最大位移均有限制，原始 MediaPipe 结果及 `world_landmarks` 不变。可用
+  `?posePrediction=0` 关闭补偿进行对照。
+- WebRTC 接收端请求最小播放缓冲，并上报实际解码 FPS、jitter buffer 和解码处理耗时；
+  重连前完整释放旧 `RTCPeerConnection`、媒体 track、统计定时器和回调，只允许一个重连
+  任务，避免摄像头断流后持续累积浏览器资源。
+- 针对 Firefox 偶发显示“标签页已崩溃 / Restore”，增加独立页面心跳和 kiosk watchdog：
+  页面每 2 秒报告一次，内容页崩溃但 Firefox 主进程仍存活时，守护程序会结束旧会话并在
+  约 15 秒内自动重新打开全新页面，不再依赖人工点击 Restore。
+
+### 为什么
+
+- 现场原部署虽然已经包含目标 `.task` 文件，但 Docker/Compose 默认选择 Jetson TensorRT
+  ONNX/FP16 后端，时间戳使用单调时钟，输入还经过 512 方形缩放，并默认运行可选 ArUco
+  分支，不能严格代表指定的单路 RGB MediaPipe Full 配置。
+- 实测视频解码约 30 fps，而 Full CPU 推理一度只有 9.5～10.6 fps，单帧推理约
+  89～121 ms，端到端姿态延迟约 109～161 ms，因此骨架天然落后视频约 3～5 帧。
+  MediaPipe `LIVE_STREAM` 可以丢弃排队输入，但不能缩短单帧计算时间；当前单槽最新帧策略
+  已避免旧帧排队，所以增加显示侧有界预测来降低感知延迟。
+- Firefox 日志多次记录子进程被 `SIGKILL` 和 `RemoteTexture ready timeout`；检查时 Jetson
+  7.4 GiB 内存已使用约 5.1 GiB，3.7 GiB Swap 已使用约 2.8 GiB。旧守护程序只能发现
+  Firefox 主进程退出，无法处理内容页单独崩溃；WebRTC 失败路径也存在过期 peer/定时器
+  未释放的风险。
+
+### 怎么验证的
+
+- 模型 SHA256 校验通过，Task 包确认只包含指定的两个 Full TFLite 模型；MediaPipe
+  adapter 测试验证本地模型、`VIDEO`、2 手、三个 0.5 阈值、整幅非方形 BGR→RGB、ROS
+  时间戳透传和按原图宽高还原 21 点坐标。
+- 真实运行基线通过 `/api/health` 与浏览器 WebRTC stats 采集：输入约 30.3 fps、推理约
+  9.5 fps、推理 121.5 ms、端到端 161.1 ms；浏览器解码约 30.8 fps，确认延迟主要来自
+  Full CPU 推理而不是网络 jitter。不同输入分辨率实测只能节省约 10 ms，不足以根治。
+- 新增模型/参数/时间戳、浏览器心跳和 kiosk 自动重启测试；最终完整 35 项 pytest 全部通过，
+  `node --check web/app.js`、Python compileall、入口 Shell 语法、Compose 配置解析和模型
+  `SHA256SUMS` 校验均通过。
+- watchdog 测试模拟 Firefox 主进程仍存活但页面心跳停止，确认会终止旧进程并进入自动重开；
+  WebRTC 清理逻辑同时覆盖旧连接晚到事件，避免误停刚建立的新视频流。
+
 ## 2026-08-10 · MediaPipe、WiLoR、HaMeR 手部姿态双目与 RGB 融合验证
 
 **状态**：`gesture` 工作区验证原型，尚未合入 `insight-capture-dashboard` 的 `main`
