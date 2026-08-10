@@ -4,6 +4,85 @@
 
 ---
 
+## 2026-08-10 · MediaPipe、WiLoR、HaMeR 手部姿态双目与 RGB 融合验证
+
+**状态**：`gesture` 工作区验证原型，尚未合入 `insight-capture-dashboard` 的 `main`
+
+### 做了什么
+
+- 确认当前 MediaPipe 使用 Google 官方 Hand Landmarker Full float16 v1 模型包，不是
+  EgoScale 私有模型或本地训练权重；模型 SHA256 为
+  `fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1`，内部包含
+  `hand_detector.tflite` 和 `hand_landmarks_detector.tflite`。当前推理环境固定为
+  Python 3.10.12、MediaPipe 0.10.35、OpenCV 5.0.0、NumPy 2.2.6 和 rosbags 0.11.3。
+- 以 `insight_record_20260810_160646` 为验证数据，实现 MediaPipe、WiLoR、HaMeR 三套
+  双目流程：分别对同步的左右红外图像推理，按手别与极线一致性匹配，再使用 bag 内左右
+  `CameraInfo.P` 投影矩阵对 21 个关节做三角化；overlay 显示绝对深度、极线误差、重投影
+  误差和深度有效性。
+- 新增 HaMeR 双目入口和三算法对比合成；双目独立视频统一为 1088×640、511 帧、20 fps，
+  三栏对比视频为 1920×376、511 帧、20 fps。
+- 增加 RGB+双目融合：以 766 帧/30 fps RGB 为主时间轴，为每帧选择 30 ms 内最近的
+  20 fps 双目结果；读取 `/tf_static` 中 `insight9_a_camera_left →
+  insight9_a_camera_rgb` 外参并取逆，将左红外坐标系的三角化 3D 点变换到 RGB 相机坐标，
+  再通过 RGB `CameraInfo.K` 投影、匹配同一只手。
+- 对每只匹配手使用鲁棒 Sim(3) 将 RGB 网络的完整手部姿态先验对齐到双目 3D；根据极线
+  误差、重投影误差和逐关节残差分配融合权重。可靠双目关节提供绝对位置和尺度，异常或
+  遮挡关节降低双目权重并由 MediaPipe/WiLoR/HaMeR 姿态先验补齐。JSON 同时保留
+  `stereo_xyz_rgb_m`、`aligned_network_xyz_rgb_m` 和最终唯一结果
+  `fused_xyz_rgb_m`。
+- RGB 融合 overlay 最终改为高区分度配色：红色为 RGB 网络原始姿态，黄色为原始双目
+  投影，蓝色粗线为最终融合姿态；灰色表示当前帧只有 RGB 网络结果、没有可靠双目约束。
+  三算法 RGB 融合视频均为 1088×1920、766 帧、30 fps，三栏对比为 1920×1128、
+  766 帧、30 fps。
+- 主要脚本位于 `/home/dm/workspace/gesture/scripts/`：
+  `extract_stereo_mediapipe.py`、`extract_stereo_wilor.py`、
+  `extract_stereo_hamer.py`、`extract_rgb_stereo_fusion.py` 和
+  `compose_stereo_comparison.py`。视频与结构化结果分别位于
+  `output/stereo_compare/` 和 `output/rgb_stereo_fusion/`。
+
+### 为什么
+
+- 单目 RGB 网络擅长根据手部结构先验恢复手指姿态和被遮挡关节，但 MediaPipe
+  `world_landmarks` 是手中心相对坐标，WiLoR/HaMeR 的单目相机平移和尺度也会受数据域、
+  遮挡及视角影响；单独使用不能稳定提供可信的绝对 3D 位置。
+- 双目几何可以提供相机空间的绝对尺度与深度，但要求左右两侧都检测成功，且独立关节预测
+  在遮挡、运动和红外画面上可能不一致。将双目作为 metric anchor、RGB 网络作为姿态先验，
+  可以同时保留绝对位置和遮挡补全能力。
+- RGB 30 fps 与双目 20 fps 并非逐帧同频；直接混用二维坐标会叠加时间差、分辨率和相机
+  坐标系误差，因此必须先按 header 时间戳关联，再通过实际内外参完成坐标变换和投影。
+
+### 怎么验证的
+
+- bag 内包含 766 帧 RGB 和 511 组时间戳完全一致的左右红外图像。外参方向通过真实关键点
+  反向验证：按 ROS TF 语义取逆后，双目点投影与 RGB MediaPipe 关键点的中位偏差为
+  13.8 px；若按相反方向使用外参，偏差约 150 px。
+- 双目独立推理结果如下。MediaPipe 红外适配较弱，配对 270/511 帧；WiLoR 与 HaMeR
+  共用 WiLoR YOLO 手框检测器，均配对 486/511 帧。有效三角化手分别为 406/408、
+  789/791、789/791；深度中位数分别为 0.494、0.554、0.500 m。
+
+  | 算法 | 双目配对帧 | 配对率 | 重投影误差中位数 |
+  | --- | ---: | ---: | ---: |
+  | MediaPipe | 270/511 | 52.8% | 0.58 px |
+  | WiLoR | 486/511 | 95.1% | 1.05 px |
+  | HaMeR | 486/511 | 95.1% | 0.62 px |
+
+- RGB+双目融合全量结果如下。最近双目帧的时间差中位数为 12.69 ms，最大 27.50 ms；
+  三种算法均低于 30 ms 门限。
+
+  | 算法 | RGB 帧 | 有双目约束帧 | 融合手数 | 投影匹配误差中位数 |
+  | --- | ---: | ---: | ---: | ---: |
+  | MediaPipe | 766 | 399 | 608 | 13.81 px |
+  | WiLoR | 766 | 723 | 1175 | 14.38 px |
+  | HaMeR | 766 | 725 | 1177 | 14.48 px |
+
+- RGB 中手部框对角线中位数约 282～305 px，约 14 px 的跨模态匹配误差相当于手部尺寸的
+  4.8%～5.2%；94.2%～96.4% 的匹配不超过 40 px。该数值包含 RGB/红外网络差异、最多
+  27.5 ms 时间差、遮挡预测和标定残差，不能当作纯双目标定误差；双目内部重投影误差仍为
+  0.58～1.05 px。
+- 三个独立 RGB 融合视频和三栏对比视频均完整写出并逐帧解码，确认 766 帧可播放；JSON
+  扫描未发现 `NaN` 或 `Infinity`。抽查首帧、中段双手帧和末段帧，红色 RGB、黄色双目和
+  蓝色融合骨架均投影到对应手部，缺少双目配对时正确退化为灰色 RGB 姿态。
+
 ## 2026-08-10 · 支持单路相机回放
 
 **提交**：`573cf0c`（`main`）
