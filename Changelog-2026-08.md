@@ -4,6 +4,34 @@
 
 ---
 
+## 2026-08-11 · 回放统一使用 rosbag record timestamp
+
+**提交**：`7765ac3`（`main`）
+
+### 做了什么
+
+- 预准备回放扫描图像与 Pose 时统一采用 rosbag record timestamp，并将缓存 schema 升级为
+  v3，旧缓存会自动重建；原始 `header.stamp` 不再参与跨相机共同时间段计算。
+- 增加跨时钟域回归测试，覆盖 Insight3 使用 Unix/NTP 时间、Insight9 使用设备启动时间但
+  record timestamp 对齐的情况。
+- 明确轨迹跳变的离线补救边界：不得直接低通平滑；孤立且前后稳定的刚体重置可切段重锚，
+  多次米级跳变或单臂全局 Pose 失配需用本地 VIO 和稳健 map-to-VIO 对齐重建，无法验证则重录。
+
+### 为什么
+
+- 两个最新 rosbag 的各路数据在 record timeline 上有完整交集，但 Insight3 与 Insight9 的
+  原始 header 属于不同时间基准。旧逻辑直接比较 header 数值，误报“相机流没有可用共同
+  回放区间”，导致新包不能回放。
+
+### 怎么验证的
+
+- 容器内完整测试 16 项通过，其中新增测试确认不同 header 时钟域不会破坏回放同步。
+- `insight_record_20260810_185413` 实际生成三路 H.264 30 Hz、各 1403 帧；
+  `insight_record_20260810_185527` 各 1303 帧。两包均成功进入 `playing`，三路 Range 请求
+  返回 206，停止后正常回到 `idle`。
+- 第二包 Insight3 A 在约 18.2～25.5 秒出现多次跳变，最大约 3.93 米，而 Insight3 B 与
+  Insight9 无同类跳变；该区间判定为单臂全局位姿污染，不适合插值或平滑。
+
 ## 2026-08-10 · LeRobot 自动识别夹爪与手姿示范
 
 **提交**：`1aa6abc`（`main`）
