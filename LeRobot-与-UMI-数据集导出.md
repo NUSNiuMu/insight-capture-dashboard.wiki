@@ -57,6 +57,33 @@ TCP 定义和 Jetson NX 外参见主仓库 `docs/UMI_TCP_FRAMES.md`。
 修改默认图像模式前应确认训练 adapter、存储预算和模型输入要求，不能只因为
 “分辨率更高”就改变标准归档。
 
+### 一次性纸杯生产模式
+
+连续采集双夹爪夹起一次性纸杯并放入纸箱时，在 Dataset 页面选择 **Production cup
+grasps · filter, label, verify**。该模式固定使用双臂三相机布局和原始分辨率，后端会拒绝
+224/384 请求，避免正式数据被误降采样。
+
+生产模式执行以下质量链路：
+
+1. 先按至少 0.8 秒停顿切候选小节，并沿用位置步长 + 局部速度创新、姿态和 pose 间隔门；
+2. 只保留夹爪宽度至少变化 3 cm、以张开开始并以张开结束的完整开—闭—开循环；
+3. 在主闭合前保留 2 秒、释放后保留 2.5 秒，排除人工复位纸杯和冗余空闲；
+4. 写入 `approach_cup`、`close_grippers`、`transport_cup_to_box`、`open_grippers`、
+   `retreat_from_cup` 五类逐帧标签和 `meta/segments.parquet`；
+5. 完整解码三路输出视频，并验证 episode、时间戳、状态/action、任务索引及动作段覆盖；
+6. 将通过的数据集计入 `outputs/lerobot_datasets/cup_catalog.json`，显示距离 500 条还差多少。
+
+建议每个 rosbag 录 10～20 次，不要把 500 次放进一个包。每次动作结束后停稳至少 1 秒，
+人工复位时不要移动夹爪。每个包独立输出为 `<bag>_cup_lerobot/`，便于失败重试、质量隔离和
+分批训练。每个输出包含 `meta/quality_report.json`、`meta/verification.json` 和
+`review/atomic_action_contact_sheet.jpg`；只有 verification 为 `PASS` 的 episode 才计入
+累计 catalog。
+
+`insight_record_20260811_115900` 的生产验收生成 4 条、639 帧、31.95 秒：两路腕部保持
+544×640，头部保持 1088×1920，均为 20 Hz；三路视频完整解码且 validity 无无效帧。
+输出约 127 MiB。自动排除 4 个纯空闲/复位段，并因 Insight3 B 位姿不连续拒绝源段
+7、9、10、11、12。
+
 ## 质量与隔离边界
 
 TCP 平移连续性门分两步判断：先找超过 5 cm 的候选步长，再检查该步相对前后局部速度
