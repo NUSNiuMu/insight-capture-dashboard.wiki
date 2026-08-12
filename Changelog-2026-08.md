@@ -4,9 +4,32 @@
 
 ---
 
+## 2026-08-12 · 标注测试资产本地化与安装包排除
+
+**独立仓库提交**：`cdf34c4`；历史已重写
+
+### 做了什么
+
+- `tests/` 改为本地忽略目录：测试文件继续保留和执行，但不再由 Git 跟踪或上传 GitHub。
+- 增加 `MANIFEST.in` 并在 setuptools package discovery 中排除 tests，阻止测试目录和
+  `test_*.py` 进入 wheel 或 sdist。
+- 重写独立仓库四个提交的 `main` 历史，从所有提交移除 `tests/`，并用旧远端 SHA 保护的
+  `--force-with-lease` 更新 GitHub。
+
+### 为什么
+
+- 测试代码属于本地开发验证资产，不是该工具的发布内容；只在最新提交删除仍会让 GitHub
+  历史保留完整测试文件，因此需要同时清理历史和构建清单。
+
+### 怎么验证的
+
+- 本地忽略的 7 项测试全部通过；`git ls-files tests` 和重写后 `main` 的对象列表均为空。
+- 完整检查生成的 wheel 与 sdist 文件列表，均不包含 `tests/` 或 `test_*.py`。
+- 本地 `HEAD` 与 `origin/main` 同为 `cdf34c4`，受保护的强制推送成功。
+
 ## 2026-08-12 · 标注仓库开发约束与 Dashboard 残留清理
 
-**提交**：独立仓库 `854b12d`；Dashboard `fa53956`
+**提交**：独立仓库 `0fb16da`；Dashboard `fa53956`
 
 ### 做了什么
 
@@ -34,7 +57,7 @@
 ## 2026-08-12 · 多任务数据标注独立仓库与可迁移 Skill
 
 **独立仓库**：[robot-dataset-annotator](https://github.com/NUSNiuMu/robot-dataset-annotator)，
-提交 `3776d0c`、`b2d9f8d`、`854b12d`
+提交 `e47686c`、`0de0732`、`0fb16da`
 
 ### 做了什么
 
