@@ -6,7 +6,8 @@
 
 ## 2026-08-12 · 多任务数据标注独立仓库与可迁移 Skill
 
-**独立仓库提交**：`3776d0c`
+**独立仓库**：[robot-dataset-annotator](https://github.com/NUSNiuMu/robot-dataset-annotator)，
+提交 `3776d0c`、`b2d9f8d`
 
 ### 做了什么
 
