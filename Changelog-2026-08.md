@@ -4,10 +4,37 @@
 
 ---
 
+## 2026-08-12 · 标注仓库开发约束与 Dashboard 残留清理
+
+**提交**：独立仓库 `854b12d`；Dashboard `fa53956`
+
+### 做了什么
+
+- 在 `robot-dataset-annotator` 跟踪内容一致的 `AGENTS.md` / `CLAUDE.md`，规定路径确认、
+  core/tasks/adapters 分层、新任务测试、Skill 校验、文档同步及默认提交推送要求。
+- 从 Dashboard 删除杯子专用 pipeline、升级脚本、测试和专题文档，并移除 Dataset 页与后端
+  的 `cup_grasp` 模式；保留通用 LeRobot、UMI、ego-hand 和停顿自动切分能力。
+- 删除已被 `process-robot-datasets` 取代的旧 `process-cup-rosbags` Skill。原始 rosbag、
+  审核证据和已生产数据集继续保留。
+
+### 为什么
+
+- 任务语义、自动边界、人工审核和批次恢复已经由独立项目负责；采集产品继续保留重复入口会
+  形成两套实现和文档，后续修复容易漂移。
+- 开发约束必须随代码仓库迁移并上传，不能只存在某一台机器的本地助手目录。
+
+### 怎么验证的
+
+- 独立仓库 7 项测试和 Skill 结构校验通过，`AGENTS.md` / `CLAUDE.md` 内容一致，源码和
+  Skill 未发现设备绝对路径；提交已推送到 `main`。
+- Dashboard 前端重新构建，JavaScript/Python 语法检查和容器内 20 项测试通过；实际加载
+  Dataset 页面并完成 rosbag 列表渲染，只显示 `bag` 与 `auto_pause`。
+- 全仓扫描不再存在杯子 pipeline、模式、文档或旧审核脚本引用；Dashboard 提交已推送。
+
 ## 2026-08-12 · 多任务数据标注独立仓库与可迁移 Skill
 
 **独立仓库**：[robot-dataset-annotator](https://github.com/NUSNiuMu/robot-dataset-annotator)，
-提交 `3776d0c`、`b2d9f8d`
+提交 `3776d0c`、`b2d9f8d`、`854b12d`
 
 ### 做了什么
 
@@ -35,7 +62,7 @@
 
 - 新项目 core、状态恢复、多 episode schema、插件加载和杯子边界共 6 项测试通过，源码完成
   编译检查，Python 包在 Jetson 现有 setuptools 环境中离线构建并安装成功。
-- 新旧两个 Skill 均通过官方 skill 结构校验，且扫描确认 Skill 内没有设备/工作区绝对路径。
+- 通用 Skill 通过官方 skill 结构校验，且扫描确认 Skill 内没有设备/工作区绝对路径。
 - 本轮 30 份真实 review manifest/decisions 全部通过新校验器；新审计器完整发现 30 个输入并
   依据实际产物给出阶段，不依赖旧 watcher 状态。
 
