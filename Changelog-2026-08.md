@@ -4,6 +4,38 @@
 
 ---
 
+## 2026-08-13 · 加速 rosbag 合包
+
+**提交**：`f906e11`（`main`）
+
+### 做了什么
+
+- 正常录制合包改为直接批量复制 SQLite 中的序列化消息，统一重映射 topic ID，
+  并在插入阶段完成各连续 topic 的启动偏差裁剪，不再逐消息经过 `ros2 bag convert`。
+- 临时输出完成消息数、topic 时间边界和 SQLite `quick_check` 后才原子发布；输入布局
+  不兼容或任何验证失败时自动回退到官方 convert。损坏 staging 的恢复探测继续固定使用
+  官方 convert，避免绕过 CDR 可读性检查。
+- API 增加 recorder 停止与数据库合并分阶段耗时；Recording 页面在合包期间显示
+  `Finalizing recording` 并禁用开始按钮，完成后显示快速路径或 fallback 的实际耗时。
+- 麦克风不可用时 voice worker 重启改为 2、4、8、16、32、60 秒指数退避，稳定运行
+  30 秒后重置，避免反复加载 Vosk 模型与合包争抢资源。
+
+### 为什么
+
+- 原流程需要将 7 个 SQLite 分片通过 rosbag2 逐消息读取并完整重写，1.2–1.9 GB 录制
+  停止后的收尾实测约 12–28 秒；修改 SQLite storage 参数的 A/B 测试没有收益。
+
+### 怎么验证的
+
+- 相关 Python 测试 26 项通过，Python/JavaScript 语法、前端构建和 `git diff --check`
+  通过；headless Chromium 打开 Recording 页面无控制台错误。
+- 475 MB 真实 bag 单输入测试：快速路径含裁剪与验证 2.34 秒，官方 convert 加同样裁剪
+  3.57 秒，快约 35%。拆成四个真实分片后分别为 2.09 秒和 2.79 秒，快约 25%。
+- 两种四分片输出的 18 个 topic、19,936 条消息起止时间与计数一致；逐 topic、timestamp
+  顺序对全部序列化 payload 计算 SHA-256，哈希完全一致，`ros2 bag info` 可正常读取。
+- 实机日志确认 voice worker 退避依次达到 2、4、8、16、32、60 秒；所有临时基准输出
+  验证后已删除。
+
 ## 2026-08-13 · Recording 可选未矫正图像流
 
 **提交**：`4eb1226`（`main`）
