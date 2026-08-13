@@ -4,6 +4,26 @@
 
 ---
 
+## 2026-08-13 · Recording 可选未矫正图像流
+
+**提交**：`4eb1226`（`main`）
+
+### 做了什么
+
+- Jetson NX 的 Recording topic 列表不再隐藏相机发布的 7 路未矫正 `image_raw` 流。
+- 未矫正流仅供手动选择；默认录制仍使用三路 dashboard 主图像流，不增加默认采集负载。
+
+### 为什么
+
+- 标定和诊断场景需要按需录制未矫正图像，此前设备 profile 会在 topic catalog
+  生成前将这些流过滤掉，前端无法选择。
+
+### 怎么验证的
+
+- topic catalog 逻辑检查确认 7 路未矫正图像全部可见，且与默认选择集合的交集为 0。
+- 重启 dashboard 后，真实 `/api/recording/topics` 返回全部 7 路；无头 Chromium 加载
+  Recording 页面确认 7 个复选框均存在且未勾选。
+
 ## 2026-08-13 · 移除 rosbag 主机同步
 
 **提交**：`c3b383d`、`e746539`（`main`）
