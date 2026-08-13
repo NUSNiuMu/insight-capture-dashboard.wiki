@@ -4,6 +4,28 @@
 
 ---
 
+## 2026-08-13 · 移除 rosbag 主机同步
+
+**提交**：`c3b383d`（`main`）
+
+### 做了什么
+
+- 删除本地复制和 SSH/rsync 两种 rosbag `sync to host` 实现，不再在录制合包后自动同步。
+- 清理 RecordingManager 的同步参数、`syncing` 状态、`sync_status` API 字段及相关环境变量读取。
+- 从三套设备 profile 和当前 live 配置移除主机同步目标与自动同步开关。
+
+### 为什么
+
+- 当前工作流不再需要将录制结果自动复制到主机；保留该功能会延长录制收尾，并产生
+  不必要的磁盘、CPU 和网络负载。
+
+### 怎么验证的
+
+- 相关 Python 测试 22 项通过；修改文件编译、三套 profile 与 live JSON 解析、
+  `git diff --check` 均通过。
+- 重启开发容器后，dashboard 正常监听；容器内请求 `/api/recording/status` 成功，
+  响应不再包含 `sync_status`，录制状态为 `idle`。
+
 ## 2026-08-13 · 修复首次打开 3D 页面无轨迹
 
 **提交**：`3c09808`（`main`）
