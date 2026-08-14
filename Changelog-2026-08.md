@@ -4,6 +4,36 @@
 
 ---
 
+## 2026-08-14 · 宸境中文唤醒复用 SenseVoice
+
+**提交**：`a758aa7`（`main`）
+
+### 做了什么
+
+- 语音助手对外名称和唤醒词由 `Looper` 改为“宸境”，内部 `looper-*`
+  服务名与录制前缀保留以兼容现有部署和安全边界。
+- 移除英文 Vosk/Zipformer 唤醒依赖；Silero VAD 分段后，常驻的
+  SenseVoice INT8 中文模型同时负责唤醒词和后续命令转写。
+- 唤醒只接受完整两字短句，并兼容 SenseVoice 对罕见词“宸境”的少量
+  同音转写；长句中出现“沉浸”或“曾经”不会触发。
+- 兼容 OpenClaw Gateway 新版 `result` JSON 包装，避免已生成回答却被语音桥
+  误判为空回复。
+
+### 为什么
+
+- GigaSpeech Zipformer 只是英文开放词表 KWS，对现场中文使用者的
+  `Looper` 发音检出不稳定；改用中文名称并复用 SenseVoice 可以去掉第二个
+  识别模型，同时避免中英文发音差异。
+
+### 怎么验证的
+
+- 14 项 OpenClaw/语音桥测试、Python 编译、Shell 语法与 `git diff --check`
+  通过。
+- 安装脚本重新部署后，systemd 显示“宸境 OpenClaw voice assistant”，日志确认
+  `engine=sensevoice` 且 `wake_phrases=["宸境"]`。
+- USB 音响到麦克风的中文声学回环成功产生 `wake`，播放“我在”后重新进入
+  命令监听；语音进程常驻内存由约 605 MB 降至 417 MB。
+
 ## 2026-08-14 · 增加低延迟 Looper 自然语言语音助手
 
 **提交**：`4b4a0ee`、`4ec8a7a`（`main`）
