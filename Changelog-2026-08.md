@@ -4,6 +4,32 @@
 
 ---
 
+## 2026-08-14 · 按头部相机隔离建图 ROS 接口
+
+**提交**：`ee9306f`（`feat/insight7-triple-camera`）
+
+### 做了什么
+
+- mapper 的状态、特征、Pose、调试点云、轨迹和 reset 接口迁移到
+  `/insight_mapping/<head>/sparse_map/`，节点名和地图 TF frame 同样包含头部相机名。
+- Dashboard、全局重定位、相机 profile、录制话题目录和 RViz 同步使用新接口；话题发现
+  只接收本 rig 配置的建图/定位输出，排除 Domain 内其他设备的旧全局话题。
+- localizer reset 改为同一头部相机命名空间，避免“新建地图”请求命中另一台机器的同名服务。
+
+### 为什么
+
+- 现场 ROS Domain 20 中存在两个同名 `/insight9_sparse_mapper`，旧固定状态话题有两个发布端：
+  本机发布 97 点地图，另一个节点持续发布 `waiting_for_inputs / 0`，导致网页点数交替归零。
+- 固定特征和 reset 接口也存在同样串台风险，单纯在前端保留上一次点数无法保证定位正确。
+
+### 怎么验证的
+
+- 新 Insight7 C 状态和特征话题均只有 1 个发布者，特征话题由唯一 localizer 订阅；两个
+  reset 服务均位于 `/insight_mapping/insight7_c/sparse_map/`。
+- 静止头部相机形成 82 个确认点，连续 20 次轮询均保持 82，Insight7 A/B 均完成全局定位。
+- 完整 ROS 环境下 77 项测试通过；录制话题刷新包含新 pose/features/status，旧
+  `/insight9_sparse_map/*` 数量为 0。
+
 ## 2026-08-14 · 3D 轨迹自动恢复并保留
 
 **提交**：`e9172d5`（`feat/insight7-triple-camera`）
@@ -29,7 +55,7 @@
 - 浏览器合成轨迹验证：缺快照时拒绝增量并触发恢复，6 mm 移动生成轨迹，随后静止仍保留，
   显式清除后归零。
 - 实机 `/3d` 返回 HTTP 200，无 pageerror/console error，检测位状态行和 `/api/capture-check`
-  页面请求均为 0；三路相机在线，头部建图当前有 97 个确认点。
+  页面请求均为 0；三路相机在线。
 
 ## 2026-08-14 · 静止头部相机可启动稀疏地图
 
