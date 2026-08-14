@@ -4,6 +4,31 @@
 
 ---
 
+## 2026-08-14 · 发布并部署 v2.0.5 三 Insight7 版本
+
+**标签**：`v2.0.5`（`ee9306f`，`feat/insight7-triple-camera`）
+
+### 做了什么
+
+- 构建 ARM64 客户 release：Dashboard 主镜像、SuperGlue 离线依赖和首次部署包，并生成
+  SHA256 校验清单。
+- 将 `192.168.19.240` 从 v2.0.4 升级到 v2.0.5；升级前确认 JetPack 6.1/L4T 36.4.3、
+  Docker Compose 2.40.3、NVIDIA runtime、磁盘空间和 SuperGlue 镜像均兼容。
+- 目标机原配置仍是 Insight3 A/B + Insight9，不能只加载新镜像；本次同时迁移为 ROS Domain
+  20 的 Insight7 A/B/C profile 和新版 compose。旧 `.env`、compose、相机与后处理配置保存在
+  `backups/pre-v2.0.5-20260814/`，v2.0.4 镜像继续保留用于回滚。
+
+### 怎么验证的
+
+- 目标机 v2.0.5 四个容器全部启动，`/healthz` 正常；A/B/C 中心彩色流均为 1088×1920、
+  约 30 FPS，WebRTC 实际处理约 30 FPS。
+- Insight7 C 使用约 70 mm 双目基线建立 133 个确认点；捕获到静止独立观测，重复静止帧
+  未追加到位姿图。A/B VIO 与全局定位链路在线。
+- `/insight_mapping/insight7_c/sparse_map/status` 只有一个发布者；3D 页面 HTTP 200，未出现
+  `Station reference required`，加载 `20260814-trail-recovery` 前端资源。
+- 主镜像在本地和目标机的 SHA256 均为
+  `d66b61a7455302e715106c59da163138dcefa348ed3194929f04ae06fe84488f`。
+
 ## 2026-08-14 · 按头部相机隔离建图 ROS 接口
 
 **提交**：`ee9306f`（`feat/insight7-triple-camera`）
