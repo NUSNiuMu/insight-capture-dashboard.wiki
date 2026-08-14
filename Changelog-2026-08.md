@@ -4,6 +4,35 @@
 
 ---
 
+## 2026-08-14 · Jetson NX 适配三台 Insight7
+
+**提交**：`1c70a2d`（`feat/insight7-triple-camera`）
+
+### 做了什么
+
+- `jetson-nx` profile 改为 `insight7_a` 右手、`insight7_b` 左手、`insight7_c` 头部，
+  ROS domain 使用 20；建图、双路全局重定位、轨迹、检测位、录制话题和 UMI 导出均改为
+  按配置角色解析，不再依赖固定的 Insight3/Insight9 名称。
+- 三路网页预览使用中心彩色压缩流；建图、重定位和相机同步使用左右目彩色 NV12 流。
+  固件沿用 `infra1/infra2` topic 名，图像管线按 NV12 完整解码，特征提取只使用亮度平面。
+- 相机同步脚本从 profile 读取三台设备 IP、NTP 地址和测量流；3D 与数据集页面动态显示
+  当前相机名称和角色。
+- 未复用旧 Insight3 的 TCP 外参；Insight7 A/B 在实物测量完成前保持未标定，避免输出
+  虚假的 TCP 坐标。
+
+### 为什么
+
+- 当前设备实际接入的是三台 Insight7，需要让同一套在线标定、图像和录制链路适配设备
+  命名空间与角色，同时正确保留左右目“彩色 NV12、legacy infra topic”的真实语义。
+
+### 怎么验证的
+
+- 容器完整 ROS 环境下 72 项测试全部通过，Python 编译检查、前端构建和
+  `git diff --check` 通过。
+- 实机三路中心彩色画面均约 30 FPS，WebRTC 可用；ROS 实帧确认左目编码为 `nv12`。
+- Insight7 A/B 的图像、内参、左右/中心外参和 VIO 均就绪；Insight7 C 建图节点使用
+  约 70 mm 双目基线正常生成特征。现场仍需移动 C 建立足够地图点，再让 A/B 完成定位。
+
 ## 2026-08-14 · 检测位改为逐台全局 Pose 比较
 
 **提交**：`004814d`（`main`）
