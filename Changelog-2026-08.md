@@ -6,7 +6,7 @@
 
 ## 2026-08-17 · 录制改为一个标准 MCAP rosbag
 
-**提交**：`6ecba9f`（`main`）
+**提交**：`6ecba9f`、`7d104f2`（`main`）
 
 ### 做了什么
 
@@ -16,23 +16,30 @@
   才开启 audit。自动识别 MCAP cache 实际丢弃日志，异常时保留 staging 数据。
 - 中断的单 MCAP staging 支持 reindex/recovery；主机调优新增 udev 规则，在 cdc_ncm USB
   网卡重连、RPS 被内核清零后自动恢复 RPS/RFS。
+- recorder 子进程固定使用 CycloneDDS，并以 `--start-paused` 等待三台相机订阅全部建立后
+  再统一开始录制；Dashboard 在 resume 后补发缓存的 `/tf_static`。
 
 ### 为什么
 
 - Python 单 writer 在 44-topic 负载下实测只能处理约 1,325 message/s，队列会溢出；原生
   recorder 短测可保持三路 IMU 约 398–399 Hz，而且直接生成标准 rosbag。
-- 133 秒长测暴露一张相机网卡重连后 `rps_cpus=00`：`UdpRcvbufErrors` 增加 9,578，bag 内
-  高频 topic 缺失约 0.9%–1.7%。MCAP cache 0 丢弃、排空仅 0.98 秒，根因在主机 UDP 接收
-  调度，不在 U 盘或 writer。
+- 133 秒长测暴露一张相机网卡重连后 `rps_cpus=00`；恢复三张网卡 RPS 后，FastDDS
+  recorder 仍新增 30,225 次 `UdpRcvbufErrors`。同样负载切换 CycloneDDS 后网络计数归零，
+  证明根因是 FastDDS recorder 的 UDP 接收路径，不在 U 盘、MCAP writer 或总带宽。
+- CycloneDDS 会分批发现三台相机 participant，直接开录造成开头 4%–10% 的缺口；先暂停到
+  订阅就绪再 resume 可消除该启动偏差。paused 期间会消费 latched `/tf_static`，所以 resume
+  后只补发一次缓存消息，仍由同一个 writer 写入。
 
 ### 怎么验证的
 
-- 44-topic 录制直接写 ext4 `/dev/sda1`，得到一个 9.8 GiB MCAP、262,483 条消息、
-  133.39 秒；停止排空 0.98 秒、原子发布 0.27 秒。网络审计准确判为 FAIL，快速完整性检查
-  同样报告 27 个 topic 超过 0.5%，没有把失败误判为成功。
-- 上一轮发布后立即启动默认-topic 录制成功。最终 readiness 短测 24.03 秒：三路图像
-  704/704/705 帧、header missing 0，网络全部丢包计数为 0，排空 0.44 秒、发布 0.04 秒。
-- 完整容器测试 80 项通过；开发/部署 Compose、Python 编译、shell 语法和 diff 检查通过。
+- 最终 44-topic 录制直接写 ext4 `/dev/sda1`，得到一个 9.7 GiB MCAP、258,065 条消息、
+  130.022 秒；三路 IMU 均为 400.0 Hz，三路主图像约 30 Hz，所有实际连续 topic 深度检查
+  missing 0，`/tf_static` 为 1 条。网络的 softnet、netdev、IP 重组、UDP 错误增量全部为 0。
+- 停止时 writer cache 无丢弃，排空 0.805 秒、原子发布 1.147 秒；结果只有一个 MCAP，
+  不需要合包。手工全选中 7 个 firmware 只 advertise、不发布 payload 的 raw topic 和一个
+  当前不存在的 depth topic 为 0 条，设备 profile 已排除它们，不属于 recorder 丢帧。
+- 新镜像已重建上线并确认包含 CycloneDDS，U 盘挂载仍为 `/dev/sda1[/rosbags] ext4`；完整
+  容器测试 81 项通过，三路相机实时 API 均约 30 fps。
 
 > 该条取代下方 `de824d7` 的四-part 方案；旧复合 bag 仍保持读取与恢复兼容。
 
