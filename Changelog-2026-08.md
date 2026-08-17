@@ -4,6 +4,35 @@
 
 ---
 
+## 2026-08-17 · 声控统一由宸境提供并增加启动延迟观测
+
+**提交**：`3e38f98`（`main`）
+
+### 做了什么
+
+- 删除 Dashboard 内旧 Vosk worker、容器模型依赖、设备配置、Settings 开关、Recording
+  状态标签和对应测试；麦克风只由宿主机宸境服务占用。
+- 语音桥新增 `local_command_timing` 结构化事件；Dashboard 录制状态新增
+  `start_timings`，分别记录存储检查、recorder 拉起、DDS 订阅稳定、resume 和 audit 启用。
+- `resume_requested_offset_sec` / `resume_confirmed_offset_sec` 给出 MCAP 真正开始写入的时间
+  上下界，语音日志同时记录两段缓存播报和本地 HTTP 总耗时。
+
+### 为什么
+
+- 两套麦克风 worker 即使旧 worker 默认关闭，仍会增加镜像体积、配置和误开启后争用声卡的
+  风险；现场已经统一使用 SenseVoice/OpenClaw 宸境链路。
+- “初始化录制中”到“录制已经开始”的等待过去只能看到总时长，无法区分语音、播放器、
+  Dashboard 和 DDS discovery，难以定位现场波动。
+
+### 怎么验证的
+
+- 重建前端与开发镜像，确认新镜像不再包含 Vosk Python 包或中文模型；容器完整测试 87 项
+  通过，Recording/Settings 两页无头加载正常，旧 voice UI 与 API 字段均已消失。
+- lite 三相机两次真实 MCAP 启动为 3.7210 秒和 8.9435 秒，DDS 稳定分别占
+  3.2287 秒和 8.4516 秒；较慢样本从识别完成到 resume 确认 10.9702 秒，到最终确认播完
+  12.4880 秒。两份测量 bag 的三路 image header audit 与内核网络审计均为零丢失，验证后
+  已删除测试 bag。
+
 ## 2026-08-17 · Insight3 直接匹配 Insight9 校准关键帧
 
 **提交**：`96e9010`（`main`）
