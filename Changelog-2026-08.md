@@ -4,6 +4,33 @@
 
 ---
 
+## 2026-08-17 · 录制盘 I/O 异常自动回退 NVMe
+
+**提交**：`4de6690`（`main`）
+
+### 做了什么
+
+- Dashboard 启动时及每次开始录制前，除核对 `findmnt` 挂载源外，还会在 `_staging`
+  创建、写入并 `fsync` 临时探测文件；挂载不匹配、只读或返回 I/O 错误时自动切到本机
+  NVMe `rosbags/`。
+- 首次回退后当前进程固定使用 NVMe，避免 U 盘抖动导致录制目录来回切换；评分、回放、
+  Hand pose、夹爪提取和 UMI 导出同步更新录制根目录。
+- `/api/recording/status` 新增 `storage.fallback_reason`，明确报告回退原因。
+
+### 为什么
+
+- U 盘断连后，容器保留的旧 bind mount 仍可能被 `findmnt` 报告为
+  `/dev/sda1[/rosbags]`，原逻辑只比较设备名，会把已经对 `_staging` 返回 EIO 的挂载误判为
+  健康，导致语音和网页开始录制均返回 HTTP 500。
+
+### 怎么验证的
+
+- 使用现场故障挂载验证：内核已中止 `/dev/sda1` 的 ext4 journal，`_staging` 返回
+  `Errno 5`；重启最终版本后 API 自动显示 `using_fallback=true`、活动路径
+  `/workspaces/insight_capture/rosbags`，并返回完整 EIO 原因。
+- 容器完整单元测试 84 项通过；新增覆盖挂载源仍匹配但目录 EIO、探测文件清理和录制前
+  动态切换 NVMe 的回归测试。
+
 ## 2026-08-17 · 发布 v2.0.6
 
 **Tag**：`v2.0.6`（提交 `7d104f2`）
