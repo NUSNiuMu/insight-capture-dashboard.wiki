@@ -4,6 +4,20 @@
 
 ---
 
+## 2026-08-17 · 发布 v2.0.6
+
+**Tag**：`v2.0.6`（提交 `7d104f2`）
+
+### 发布内容
+
+- 正式 Dashboard runtime 镜像已按 `jetson-nx` profile 打包，包含 CycloneDDS 单 MCAP
+  writer、订阅就绪后统一 resume、`/tf_static` 补发和 cdc_ncm RPS udev 恢复规则。
+- 产出 `insight-dashboard-v2.0.6.tar.gz`（4.0G）、稳定 SuperGlue 首装依赖
+  `insight-superglue-validation-25.04.tar.gz`（716M）及 48K 首装部署包。
+- 生成 `SHA256SUMS-v2.0.6.txt`；三份 SHA-256 和 gzip 完整性检查全部通过。镜像内部确认
+  为 aarch64、`jetson-nx`、已安装 `ros-humble-rmw-cyclonedds-cpp`，且不含开发用
+  Playwright 浏览器层。构建后开发机 profile 已恢复为 `lite`。
+
 ## 2026-08-17 · 录制改为一个标准 MCAP rosbag
 
 **提交**：`6ecba9f`、`7d104f2`（`main`）
