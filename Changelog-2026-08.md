@@ -4,6 +4,38 @@
 
 ---
 
+## 2026-08-17 · 录制改为一个标准 MCAP rosbag
+
+**提交**：`6ecba9f`（`main`）
+
+### 做了什么
+
+- 全部勾选 topic 改由一个原生 C++ `ros2 bag record --storage mcap` 进程写入；停止时
+  排空 cache 并原子发布一个标准 rosbag2 目录，不再生成四个 part，也不需要后台合包。
+- Dashboard 图像 callback 只做独立的 source-header 连续性审计；原生 recorder 启动就绪后
+  才开启 audit。自动识别 MCAP cache 实际丢弃日志，异常时保留 staging 数据。
+- 中断的单 MCAP staging 支持 reindex/recovery；主机调优新增 udev 规则，在 cdc_ncm USB
+  网卡重连、RPS 被内核清零后自动恢复 RPS/RFS。
+
+### 为什么
+
+- Python 单 writer 在 44-topic 负载下实测只能处理约 1,325 message/s，队列会溢出；原生
+  recorder 短测可保持三路 IMU 约 398–399 Hz，而且直接生成标准 rosbag。
+- 133 秒长测暴露一张相机网卡重连后 `rps_cpus=00`：`UdpRcvbufErrors` 增加 9,578，bag 内
+  高频 topic 缺失约 0.9%–1.7%。MCAP cache 0 丢弃、排空仅 0.98 秒，根因在主机 UDP 接收
+  调度，不在 U 盘或 writer。
+
+### 怎么验证的
+
+- 44-topic 录制直接写 ext4 `/dev/sda1`，得到一个 9.8 GiB MCAP、262,483 条消息、
+  133.39 秒；停止排空 0.98 秒、原子发布 0.27 秒。网络审计准确判为 FAIL，快速完整性检查
+  同样报告 27 个 topic 超过 0.5%，没有把失败误判为成功。
+- 上一轮发布后立即启动默认-topic 录制成功。最终 readiness 短测 24.03 秒：三路图像
+  704/704/705 帧、header missing 0，网络全部丢包计数为 0，排空 0.44 秒、发布 0.04 秒。
+- 完整容器测试 80 项通过；开发/部署 Compose、Python 编译、shell 语法和 diff 检查通过。
+
+> 该条取代下方 `de824d7` 的四-part 方案；旧复合 bag 仍保持读取与恢复兼容。
+
 ## 2026-08-17 · U 盘直录改用 MCAP 复合会话
 
 **提交**：`de824d7`（`main`）
