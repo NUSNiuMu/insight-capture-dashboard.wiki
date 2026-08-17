@@ -4,6 +4,35 @@
 
 ---
 
+## 2026-08-17 · U 盘直录改用 MCAP 复合会话
+
+**提交**：`de824d7`（`main`）
+
+### 做了什么
+
+- 三路 Dashboard 主图像分别由进程内 MCAP writer 写入，其余选中 topic 共用一个 MCAP
+  recorder；停止时排空四个 part 并原子发布 manifest，不再复制、合并 SQLite payload。
+- Bags 目录、完整性检查、恢复、普通回放和准备式回放均可直接读取复合会话；writer 异常、
+  队列丢弃和 recorder 非零退出会阻止发布并保留 staging 数据。
+- Compose 支持把录制根目录直接绑定到 ext4 U 盘。配置的 U 盘未挂载或设备源不匹配时，
+  自动回退到持久化 NVMe `rosbags/`，API 返回实际路径和 `storage.using_fallback`。
+
+### 为什么
+
+- 旧 44-topic SQLite 测试中四个 recorder 同时随机写数据库，写回停顿耗尽 rosbag cache，
+  丢弃 51,205 条；停止后合并另耗时 400.833 秒，无法马上开始下一轮。
+- 同期网卡、softnet、IP 重组和 UDP 接收错误增量均为 0，说明瓶颈在 SQLite recorder
+  写入路径，不是相机链路或 USB 网络带宽。
+
+### 怎么验证的
+
+- ext4 U 盘 44-topic 压测录制 163.41 秒，得到 14,449,452,319 bytes、324,476 条消息；
+  三路主图像分别 4,899 / 4,899 / 4,902 帧，30 Hz、header 缺帧 0、writer 丢弃 0。
+- 网络审计全部丢包计数为 0；writer 排空 2.422 秒、四 part 原子发布 0.108 秒，随后一段
+  录制可立即成功启动。完整容器环境 77 项测试通过，最终镜像重建并上线。
+- 实机状态确认 `/dev/sda1[/rosbags]` 直接写 `/mnt/insight-recordings`；缺盘模拟自动选择
+  `/workspaces/insight_capture/rosbags`，`storage.using_fallback=true`。
+
 ## 2026-08-14 · 降低 3D 渲染负载并补齐 Insight7 完整性帧率
 
 **提交**：`2f56b58`（`feat/insight7-triple-camera`）
