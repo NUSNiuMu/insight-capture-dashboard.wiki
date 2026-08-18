@@ -4,6 +4,17 @@
 
 ---
 
+## 2026-08-18 · Task 前端名称统一为英文
+
+**提交**：`1fab892`（`main`）
+
+- 将叠杯子 Task 拆分为英文界面名称 `Cup stacking` 和中文语音名称“叠杯子”；Sessions、
+  Recorder 与元数据面向界面的字段只显示英文，中文固定口令和播报保持不变。
+- Recorder 无活动任务提示改为纯英文；新增结构回归检查，禁止 `web_dashboard/src` 的
+  HTML/CSS/JS 及 Task 界面名称再次引入中文字符。
+- 前端重新构建，全量 140 项测试通过；lite 真机重启后 API 返回英文 Task 名，Chromium
+  验证 Sessions 和 Recorder 页面均只显示英文，录制目录仍为 `rosbags/archives`。
+
 ## 2026-08-18 · 宿主机语音服务默认安装与旧 unit 自动迁移
 
 **提交**：`c6c9da7`（`main`）
