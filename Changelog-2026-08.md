@@ -4,6 +4,18 @@
 
 ---
 
+## 2026-08-18 · 语音播报自动路由到 E3 USB 音响
+
+**提交**：`87c4692`（`main`）
+
+- 修复语音服务能识别并执行命令、但 PulseAudio 将反馈送往 Jetson 板载默认声卡而听不到的
+  问题。麦克风此前已正确使用 E3，故日志会误呈现 `played=true`。
+- 新增 PulseAudio sink 自动发现，按 `LOOPER_AUDIO_DEVICE_HINT`（默认 `E3`）选择稳定 USB
+  sink；systemd unit 默认启用自动选择，仍允许通过 `LOOPER_PULSE_SINK` 显式覆盖。
+- lite 真机已将输入解析为 `plughw:CARD=E3,DEV=0`，输出解析为 E3 USB Pulse sink；服务为
+  `ready/listening`，通过修复路径实播“语音已经恢复”成功。
+- 全量 141 项测试、Python 编译和 Bash 语法检查通过。
+
 ## 2026-08-18 · Task 前端名称统一为英文
 
 **提交**：`1fab892`（`main`）
