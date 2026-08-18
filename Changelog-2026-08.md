@@ -4,6 +4,26 @@
 
 ---
 
+## 2026-08-18 · Python 应用边界与运行入口收敛
+
+**提交**：`6c0ef5c`（`main`）
+
+- 新增 `pyproject.toml`，统一项目 metadata、基础依赖、七个 `insight-*` console
+  scripts 以及 pytest、Ruff、mypy、pyright 配置；当前仍保留根目录 package 布局，
+  暂不在同一轮迁移到 `src/`。
+- 正式实现迁入 `core/`、`api/`、`services/`、`perception/` 和 `quality/`：
+  HTTP route 不再持有 dataset export、trajectory scoring 和 gripper extraction 的
+  后台任务实现，runtime/media 也不再反向依赖 `postprocess.gripper`。旧
+  `common/`、`web/` 和 gripper/station-check import 路径保留为薄兼容 wrapper。
+- `runtime/app.py` 从 878 行缩为 159 行，只负责参数、配置、node/recorder/API 组装和
+  关闭生命周期；路径/存储/recorder factory 移入 `runtime/bootstrap.py`，
+  `PoseBridgeNode` 移入 `runtime/ros/node.py`。结构测试会阻止生产代码重新依赖旧边界。
+- Ruff 审计同时发现并修复 Ego LeRobot route 引用未定义 `script` 的问题，改为稳定的
+  `python -m insight_capture.postprocess.datasets.ego_lerobot.cli` 启动，并增加回归测试。
+- 125 项测试、Ruff 全仓检查、210 个 Python 文件字节码编译和 wheel 构建通过。lite 真机
+  Dashboard 重启后 health、dataset/scoring/handpose 状态接口和 WebSocket 首帧正常；
+  Playwright 首页 HTTP 200、无 page error，三路相机输入仍约 30 FPS。
+
 ## 2026-08-18 · scripts 收敛为七个现场薄入口
 
 **提交**：`9042ddb`（`main`）
