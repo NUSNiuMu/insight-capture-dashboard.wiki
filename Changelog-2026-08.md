@@ -4,6 +4,23 @@
 
 ---
 
+## 2026-08-18 · scripts 收敛为七个现场薄入口
+
+**提交**：`9042ddb`（`main`）
+
+- `scripts/` 严格收敛为 `run_dashboard.sh`、`run_voice.sh`、`select_device.sh`、
+  `reboot_cameras.sh`、`sync_camera_restart.py`、`check_bag.py` 和
+  `export_lerobot.py`；发布安装、Kiosk、相机运维、SuperGlue 工程准备和诊断实现分别迁到
+  `deploy/` 与 `tools/`，未引用的旧 Python facade 和 OpenClaw 专用兼容 unit 删除。
+- Docker 主进程、录后评分、夹爪提取、UMI/LeRobot/Ego LeRobot 以及媒体 worker 统一改为
+  `python -m insight_capture...` 模块入口。真机验证时发现并修复了 WebRTC worker 直接执行包内
+  文件导致导入失败和反复拉起的问题；hand overlay worker 同步使用模块入口。
+- 单元测试增加目录边界保护，防止业务实现重新进入 `scripts/`。单一 Dashboard Dockerfile、
+  3D 相机模型、Insight9/Insight3/SuperGlue、WiLoR、语音和 legacy bag 兼容均保留。
+- 110 项测试、Python 编译、Shell、开发/部署 Compose 和镜像重建通过；Playwright 真机加载
+  `/3d` 时 Iron Man GLB 成功、控制台无错误，WebRTC 建立 NVENC H.264 管线。viewer 退出后
+  自动回到 Capture Mode，worker 停止，三路相机仍约 30 FPS 且 fresh。
+
 ## 2026-08-18 · 项目结构收敛到无屏采集产品边界
 
 **提交**：`b5f28ce`（`main`）
