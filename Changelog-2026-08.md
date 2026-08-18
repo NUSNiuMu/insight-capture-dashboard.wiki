@@ -4,6 +4,18 @@
 
 ---
 
+## 2026-08-18 · 恢复 3D 页面相机模型
+
+**提交**：`67f6eee`（`main`）
+
+- 恢复三套设备 profile 的左右手 `vis_assembly.glb` 和头部
+  `iron-man_helmet_mk3_optimized.glb` 配置，并重新在 pose WebSocket payload 中下发模型路径、
+  缩放、旋转、偏移和带版本的资源 URL。
+- 只恢复 Spatial review 的模型显示；Capture Mode、按需 WebRTC、Gesture Recording 删除和精简后的
+  Settings 保持不变。
+- 真机 WebSocket 返回三路模型，三个 GLB 均为 HTTP 200；Playwright 打开 `/3d` 显示模型已加载且
+  无页面错误，容器完整 107 项测试通过。
+
 ## 2026-08-18 · 现场采集改为无屏语音优先模式
 
 **提交**：`99ffd14`（`main`）
