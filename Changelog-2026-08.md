@@ -4,6 +4,22 @@
 
 ---
 
+## 2026-08-18 · 项目结构收敛到无屏采集产品边界
+
+**提交**：`b5f28ce`（`main`）
+
+- 将现场运行、语音、媒体、Web、采后处理、公共模型和历史兼容实现迁入
+  `insight_capture/{runtime,voice,media,web,postprocess,common,legacy}`；`scripts/` 只保留运维命令和
+  兼容薄入口，设备 CLI、Dense Mapping/RViz 与诊断移入 `tools/`。
+- 前端源码按 `sessions/review/datasets/storage/advanced/shared` 分区，测试按
+  `runtime/voice/postprocess/web/legacy` 分区；设备 profile 的运行配置统一改名为 `runtime.json`，
+  systemd unit 收敛到 `deploy/systemd/`。
+- 保留单一 Dashboard Dockerfile、MCAP/回放/LeRobot、Insight9/Insight3/SuperGlue、WiLoR/Ego、
+  离线语音和可选 OpenClaw；SQLite/composite/UMI Zarr 继续作为 legacy compatibility，真实 3D 相机模型未移除。
+- 108 项测试、全仓 Python 编译、前端构建、Shell 与开发/部署 Compose 校验通过；真机 Dashboard
+  重启后 API 健康，Playwright `/3d` 加载 Iron Man GLB 且无控制台错误。viewer 退出后状态回到
+  Capture Mode，WebRTC worker 停止，三路相机健康订阅仍为 fresh。
+
 ## 2026-08-18 · 恢复 3D 页面相机模型
 
 **提交**：`67f6eee`（`main`）
