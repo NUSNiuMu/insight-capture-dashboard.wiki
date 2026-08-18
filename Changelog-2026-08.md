@@ -4,6 +4,21 @@
 
 ---
 
+## 2026-08-18 · 应用依赖与关闭生命周期收尾
+
+**提交**：`cfdf58f`（`main`）
+
+- ROS playback topic 映射迁入 `runtime/ros/topics.py`，runtime 不再反向导入 HTTP API；
+  topic nominal rate 目录迁入共享 `quality/`，同步消除录制模块对 postprocess 的反向依赖。
+- 新增进程级 `insight_capture/composition.py`，统一创建 Session/Take、Preflight、Active QC、
+  playback、scoring、optimization、handpose、gripper 和 dataset export 服务；
+  `DashboardContext` 改为只保存显式注入的依赖，不再在 Web API 构造阶段启动后台服务。
+- `PoseBridgeNode.close()` 统一释放 preview、WebRTC 和 hand-overlay 资源；删除已被正式架构文档
+  吸收的根目录 `improve.md`。前端 `dist` 仍按现行后端直出和发布流程保留提交产物。
+- 129 项测试、Ruff、针对性 mypy、Python 编译和 `insight_capture_dashboard-2.0.6` wheel
+  构建通过；lite 真机重启后 health、playback、sessions、voice API 与三路 pose WebSocket 正常，
+  Playwright 加载 `/3d` 为 HTTP 200 且无控制台错误。
+
 ## 2026-08-18 · Python 应用边界与运行入口收敛
 
 **提交**：`6c0ef5c`（`main`）
