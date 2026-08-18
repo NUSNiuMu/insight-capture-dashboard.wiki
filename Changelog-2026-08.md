@@ -4,6 +4,39 @@
 
 ---
 
+## 2026-08-18 · 现场采集改为无屏语音优先模式
+
+**提交**：`99ffd14`（`main`）
+
+### 做了什么
+
+- 新增 Capture Mode：无 Dashboard viewer 时只保留 MCAP 录制、图像 header audit、2 Hz
+  localization relay、VIO/建图与主动 QC；预览和 WebRTC 按 viewer 需求启动，最后一个 viewer
+  离开 45 秒后停止媒体 worker。
+- 固定语音命令全部走宿主机 SenseVoice + VAD + Piper 离线链路，覆盖录制、校准、相机检查、
+  系统状态和“本条作废”；OpenClaw 仅作为非固定自然语言的可选增强。voice systemd service、
+  安装脚本和 release bundle 已同步，Dashboard 不再挂载 `/dev/snd`。
+- 录制前增加三相机、定位/建图、录制盘、空间和必要 topic 的 Preflight；增加持久化
+  Session/Take 元数据和采中持续异常时间线，作废只标记 invalid，不删除原始 MCAP。
+- 删除未引用的 `inprocess_bag_writer.py` 和 Gesture Recording 后端、设置项及前端入口；SQLite/
+  composite bag 收敛为 legacy compatibility。Sessions 成为采后首页，Hand pose/COLMAP 分别归入
+  Advanced/Engineering。
+
+### 为什么
+
+- 背包现场主要靠语音操作，不应在无人查看时持续消耗 JPEG 编码、WebRTC 和叠加处理资源；
+  采集资源应优先服务录制、定位、QC 与离线语音。
+- 开始录制必须在数据流和存储条件满足时才放行，采中异常与人工作废也必须可审计并保留原始数据。
+
+### 怎么验证的
+
+- 容器内 103 项单元/异步路由测试通过；Python 120 文件编译、前端重建、JSON、Shell、Compose
+  和 diff 检查通过。
+- lite 真机三路原始图像约 30 FPS；无 viewer 和仅打开 Sessions 首页时媒体 worker 均不存在，
+  viewer API 会按需拉起 WebRTC，45 秒空闲后自动退出。
+- 当前设备两路 Insight3 尚未全局定位且主录制盘 source 不匹配，Preflight 明确报告定位、pose
+  和 storage fallback，录制启动返回 422，未创建 Take 或 bag，验证了失败保护。
+
 ## 2026-08-18 · 采集检查统一使用“设置检测位”
 
 **提交**：`6cb7e1f`（`feat/insight9-episode-drift-check`）
