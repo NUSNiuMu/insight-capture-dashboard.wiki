@@ -4,6 +4,20 @@
 
 ---
 
+## 2026-08-18 · 录制目录与 Rosbag 资料库解耦
+
+**提交**：`bc8b780`（`main`）
+
+- Recorder 切换目录后只改变新录制的写入目标；新增跨允许存储根目录的 rosbag 索引，使用稳定
+  bag ID 定位数据，并保留唯一旧 bag 名称的 API 兼容。
+- Bags 页面新增 **All directories** / **Current recording directory** 筛选，显示每条 bag 的
+  所在路径；旧目录和当前目录可同时浏览，删除、回放、评分、Hand pose、优化与数据集导出均按
+  所选 bag 的真实路径执行。
+- Sessions 的 Take 新增 **Open rosbag**，依据持久化 `bag_path` 跳转到 Spatial review 并选中
+  对应录制，不受后续 Recorder 目录切换影响。
+- 前端重新构建，132 项测试通过；lite 真机保持 `rosbags/archives` 为当前写入目录时，API 验证
+  全部目录可见 41 条、当前目录 0 条，Chromium 加载 Bags 页面正确显示筛选和路径且无页面错误。
+
 ## 2026-08-18 · 应用依赖与关闭生命周期收尾
 
 **提交**：`cfdf58f`（`main`）
