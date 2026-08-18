@@ -30,7 +30,7 @@
 
 ### 怎么验证的
 
-- 容器内 103 项单元/异步路由测试通过；Python 120 文件编译、前端重建、JSON、Shell、Compose
+- 容器内 106 项单元/异步路由测试通过；Python 120 文件编译、前端重建、JSON、Shell、Compose
   和 diff 检查通过。
 - lite 真机三路原始图像约 30 FPS；无 viewer 和仅打开 Sessions 首页时媒体 worker 均不存在，
   viewer API 会按需拉起 WebRTC，45 秒空闲后自动退出。
