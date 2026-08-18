@@ -4,6 +4,19 @@
 
 ---
 
+## 2026-08-18 · 修复 E3 音量滑块断崖
+
+**提交**：`f5ecb26`（`main`）
+
+- E3 USB 声卡把 0–999 PCM 范围错误上报为 0～+3.90 dB，PulseAudio 因而把 86% 当作
+  基准点：低于该值时硬件长期停在 0，高于该值才突然提升，表现为几乎无声或突然很响。
+- 语音服务启动时只重载匹配 E3 的 PulseAudio card 并启用 `ignore_dB`，不影响 Jetson
+  板载声卡和 HDMI；重载失败会恢复原模块，仍保留共享 Pulse 播放以避免 ALSA 争用。
+- 每次启动把输出恢复到 50%，可通过 `LOOPER_PLAYBACK_VOLUME` 覆盖；显式 ALSA fallback
+  同样恢复 PCM 音量。现场服务日志确认 `audio_setup.ok=true` 并恢复 `ready/listening`。
+- 20%、50%、80% 滑块分别映射到 PCM 200、500、799；短音频实播成功，语音 41 项、部署
+  3 项测试以及 Python/Bash 语法检查通过。
+
 ## 2026-08-18 · 放宽左右手相机检测通过阈值
 
 **提交**：`fd03154`（`main`）
