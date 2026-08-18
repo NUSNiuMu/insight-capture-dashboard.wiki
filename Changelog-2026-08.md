@@ -4,6 +4,19 @@
 
 ---
 
+## 2026-08-18 · 修复语音“开始校准”HTTP 503
+
+**提交**：`4206220`（`main`）
+
+- 现场语音准确识别“开始校准”，但 mapper/localizer 是结构迁移前创建的旧容器；普通
+  `docker compose restart` 沿用旧启动命令，持续执行已经删除的 `scripts/*.py`，导致
+  `/api/mapping/reset` 返回 503。
+- 重新创建两个容器后，它们已使用当前 `insight_capture.runtime.mapping.*` 模块入口；校准请求
+  成功请求 mapper 与 localizer，随后地图恢复到 463 点，两路 Insight3 均重新完成定位。
+- Dashboard 启动脚本现在先执行 `docker compose up -d` 对齐 Compose 定义，再只重启 Dashboard
+  载入 bind-mounted 代码；相机 DDS 恢复也不再无谓重启 SuperGlue 和建图服务。
+- 校准服务不可用时新增明确语音原因，不再只播报笼统失败；全量 143 项测试和 Bash 检查通过。
+
 ## 2026-08-18 · 语音播报自动路由到 E3 USB 音响
 
 **提交**：`87c4692`（`main`）
