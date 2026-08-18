@@ -4,6 +4,15 @@
 
 ---
 
+## 2026-08-18 · 统一 3D 与全站左侧导航顺序
+
+**提交**：`618472c`（`main`）
+
+- 将 3D 页紧凑导航中的 Recorder 从第三位移到 Optimization 之后，使九个入口与 Sessions、
+  Rosbags 等普通页面统一为同一顺序；同步重建并提交 `web_dashboard/dist/3d.html`。
+- 新增结构回归测试，逐页检查所有九个带导航页面；11 项结构测试通过，容器 Chromium 实际
+  加载 3D 与 Rosbags 页面并截图确认 `SE→3D→BG→DS→SC→HP→OP→RC→ST` 顺序一致。
+
 ## 2026-08-18 · E3 默认音量调整为 40%
 
 **提交**：`a652ab7`（`main`）
