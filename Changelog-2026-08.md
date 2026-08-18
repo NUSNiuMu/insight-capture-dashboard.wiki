@@ -4,6 +4,19 @@
 
 ---
 
+## 2026-08-18 · 允许语音录制自动回退到本机存储
+
+**提交**：`39c4ea6`（`main`）
+
+- 修复存储层已自动切换到可写 fallback、但 Preflight 又因“必须使用主录制盘”拒绝开始的
+  配置冲突；三个设备 profile 现在默认允许使用备用存储。
+- fallback 可写且空间充足时报告 `storage_fallback` warning 并继续录制；目录不可写、空间不足
+  以及相机、定位、必要 topics 异常仍然阻断。需要强制 U 盘的部署仍可显式启用
+  `preflight.require_primary_storage`。
+- lite 真机在 U 盘源不匹配时验证 Preflight `ok=true`，三路相机约 30 FPS、两路定位正常；
+  通过语音实际使用的 automation 接口成功开始叠杯子第 1 条，写入 `rosbags/archives`。
+- 全量 143 项测试通过，严格主盘模式与非阻断 warning 均有回归覆盖。
+
 ## 2026-08-18 · 修复语音“开始校准”HTTP 503
 
 **提交**：`4206220`（`main`）
