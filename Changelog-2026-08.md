@@ -4,6 +4,19 @@
 
 ---
 
+## 2026-08-18 · 宿主机语音服务默认安装与旧 unit 自动迁移
+
+**提交**：`c6c9da7`（`main`）
+
+- 修复语音安装器只在首次部署文档中手动执行、旧
+  `looper-openclaw-voice.service` 因而长期运行旧代码的问题。
+- `update.sh` 现在会从目标 Dashboard 镜像同步最新宿主机语音代码和 unit；离线模型已准备好
+  时自动安装、启用或升级 `insight-voice-control.service`，并停止、移除旧 unit，避免两个进程
+  竞争同一个 ALSA 麦克风。模型未准备好时明确提示并跳过，不阻断 Dashboard 升级。
+- lite 真机已从旧服务迁移，新服务为 `enabled`、`active/running`，启动入口为当前仓库的
+  `scripts/run_voice.sh`；叠杯子开始、计数查询和任务结束三个固定口令均匹配新动作。
+- Bash 语法、缺模型安全跳过、升级同步/迁移回归检查及全量 139 项测试通过。
+
 ## 2026-08-18 · 叠杯子 Task / Session / Take 与语音计数
 
 **提交**：`a28e567`（`main`）
