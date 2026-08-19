@@ -4,6 +4,19 @@
 
 ---
 
+## 2026-08-19 · Settings 音量滑块旁新增播放样音按钮
+
+**提交**：`10b228c`（`main`）
+
+- Settings 页 Speaker volume 滑块旁新增 "Play sample" 按钮，点击播放一句 "宸境科技" TTS
+  样音，方便凭听感确认当前音量大小，不用特意喊语音指令去触发。
+- 复用语音服务已有的 Piper `speak()` 播放链路：语音控制服务新增 `/v1/audio/sample` 路由，
+  Dashboard 通过新增的 `/api/settings/voice-sample` 代理转发；前端按钮状态跟随音量滑块的
+  可用性一起启用/禁用。
+- 直接 curl 语音服务和经 Dashboard 代理两条路径都在服务日志里产生了真实的
+  `speech`/`played: true` 记录（确认真的出声）；headless Playwright 检查按钮渲染、点击
+  发起正确请求、播放后按钮恢复可用且无控制台报错。前端已重建。
+
 ## 2026-08-19 · 前端音量滑块自动跟随当前 USB 音响
 
 **提交**：`9d9e3e6`（`main`）
