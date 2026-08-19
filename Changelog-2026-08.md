@@ -4,6 +4,18 @@
 
 ---
 
+## 2026-08-19 · Settings 音量滑轨上方冗余说明文字删除
+
+**提交**：`35777ed`（`main`）
+
+- 去掉音量滑轨上方（窄屏会换行到上面）的 "Output level" 标签和 "Automatically
+  follows whichever supported USB speaker is currently connected." 说明小字——这段
+  文字和滑轨本身+右侧百分比读数是重复信息，用户反馈看着冗余。
+- 无障碍标签改为直接放在 `<input>` 的 `aria-label`，同时删掉不再使用的 label
+  相关 CSS 和窄屏专属的 grid 列覆盖规则，让滑轨行铺满卡片宽度。
+- 顺带确认了上一条 "Play sample" 按钮外观：不是灰态 bug，是和 Save/Refresh 等按钮
+  一致的 `quiet-button` 二级按钮样式，未被禁用；重建前端后回归测试样音播放仍正常出声。
+
 ## 2026-08-19 · Settings 音量滑块旁新增播放样音按钮
 
 **提交**：`10b228c`（`main`）
