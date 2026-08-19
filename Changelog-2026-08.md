@@ -4,6 +4,20 @@
 
 ---
 
+## 2026-08-19 · 修复语音播放静默走错 sink（2 字符声卡 ID 匹配不上）
+
+**提交**：`9c9c6a8`（`main`）
+
+- 根因：`discover_pulse_sink()` 要求 ALSA 声卡 ID 转成 key 后至少 3 个字符才会去匹配
+  PulseAudio sink，而当前音响 `CF001 E3` 的声卡 ID 就是 "E3"，只有 2 个字符，永远
+  过不了这个门槛，函数直接退化成"随便返回系统当前的 default sink"。
+- 恰好这台机器 PulseAudio 的 default sink 变成了主板 onboard 输出
+  （`platform-sound`，没接喇叭），导致语音服务一直对着这个哑巴设备放音频：
+  `paplay` 正常返回、日志记 `played: true`，但物理上完全没声音——比"报错"更难查。
+- 门槛从 3 降到 2；本地验证 `discover_pulse_sink` 重新解析回
+  `alsa_output.usb-CF-IC_CF001_E3_2025-1107-1200-00.analog-stereo`，直连语音服务和经
+  Dashboard 代理各触发一次样音播放，用户当场确认从 USB 音响听到了"宸境科技"。
+
 ## 2026-08-19 · 修复 Settings 页样音按钮被浏览器缓存卡死
 
 **提交**：`b3b414f`（`main`）
