@@ -4,6 +4,24 @@
 
 ---
 
+## 2026-08-19 · 修复 Settings 页样音按钮被浏览器缓存卡死
+
+**提交**：`b3b414f`（`main`）
+
+- 根因：`create_static_cache_middleware`（`insight_capture/api/middleware.py`）对
+  所有带 `?v=` 参数的 `/static/` 请求都发 `Cache-Control: immutable, max-age=1y`，
+  不管 `v` 具体是什么值——这个方案要求每次改动共享 JS/CSS 内容时，引用它的页面必须
+  同步把 `?v=` 换成新字符串，否则浏览器会把旧内容缓存整整一年、永不重新请求。
+- 前两条改动（新增播放样音按钮、删掉滑轨说明文字）改了 `app.js` 和共享
+  `styles.css`，但忘记同步给 `settings/index.html` 里引用它们的 `<link>`/`<script>`
+  换新版本号，导致任何当天已经打开过 Settings 页的浏览器会一直吃旧缓存的
+  `settings.js`——那份旧版根本不认识新按钮，所以按钮永远停在 HTML 原始的
+  `disabled` 状态：灰色、真点不动，不管后端重建重启多少次都没用。
+- 把 settings 页对 `styles.css`、`settings.js` 的引用换成新的
+  `?v=20260819-voice-sample`；用户下次刷新 Settings 页会因为脚本 URL 变了触发一次
+  真实的网络请求，不需要手动清缓存。已用 curl 确认新 URL 返回最新内容，重新用
+  headless Playwright 走了一遍按钮点击到真实出声的完整链路。
+
 ## 2026-08-19 · Settings 音量滑轨上方冗余说明文字删除
 
 **提交**：`35777ed`（`main`）
