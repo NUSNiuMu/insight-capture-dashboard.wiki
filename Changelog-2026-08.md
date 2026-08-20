@@ -4,6 +4,20 @@
 
 ---
 
+## 2026-08-20 · 一键统一三台相机与程序的 ROS Domain
+
+**提交**：`c14440b`（`main`）
+
+- 新增 `scripts/set_ros_domain_id.py`，自动发现三条相机点对点链路，一次设置三台相机、
+  live `config/cameras.json` 和 Compose `.env` 的同一个 ROS Domain；检测到相机数量异常或
+  正在录制时拒绝修改，部分更新失败会尝试回滚。
+- 开发和客户部署 Compose 的 Dashboard、Insight9 mapper、Insight3 localizer 统一从
+  `ROS_DOMAIN_ID` 环境变量读取，不再由 Dashboard 单独硬编码为 20；脚本默认重启相机并
+  强制重建三个 ROS 服务，使新值立即生效，同时进入客户发布包和升级同步流程。
+- 原因：同一局域网内两台 Dashboard 使用 Domain 20 时出现两套同名建图/定位发布者，导致
+  校准状态互相覆盖。验证三台真机 dry-run 均从 20 规划到 21 且配置哈希不变；6 项单元测试、
+  Python/Shell 语法、开发与部署 Compose 在 Domain 21 下展开检查全部通过。
+
 ## 2026-08-20 · 区分 GStreamer 扫描噪声与真实录制盘告警
 
 **提交**：`f157fb6`、`7ba3381`（`main`）
