@@ -6,7 +6,7 @@
 
 ## 2026-08-20 · 新增只读系统深度诊断脚本
 
-**提交**：`02be52e`、`833b26a`、`c4db267`、`47073db`、`0db8e2a`、`d69d4c4`（`main`）
+**提交**：`02be52e`、`833b26a`、`c4db267`、`47073db`、`0db8e2a`、`d69d4c4`、`df6b928`（`main`）
 
 - 新增 `scripts/system_doctor.py`，一次检查 NTP 选中源与偏差、主机资源/温度、录制盘、
   相机链路、DDS/UDP 参数、RPS 与短时丢包增量、核心容器、Dashboard Preflight、三路
@@ -19,10 +19,14 @@
 - 故障/警告/正常统计结论保留在报告开头，并在全部证据、修复建议、安全提示和 JSON
   路径之后再次输出为最后一行，长报告阅读结束后无需回滚查找总结果。
 - 相机时钟最终与 `reboot_cameras.sh --sync-phase` 采用同一种测量：在三台相机内部执行只读
-  `ntpdate -q`，查询各自宿主机链路地址并报告真实 NTP offset；Shell 提示一次 SSH 密码，
-  但不执行后续 `ntpdate -b`、相机重启或相位调整。曾尝试用 `/api/system-time` 返回值和
+  `ntpdate -q`，查询各自宿主机链路地址并报告真实 NTP offset；但不执行后续 `ntpdate -b`、
+  相机重启或相位调整。曾尝试用 `/api/system-time` 返回值和
   HTTP 请求中点估算 offset，但设备没有保证时间戳的内部取样时机，产生了约 66 ms 的假
   偏差；对照既有 NTP 测量后已撤回该算法，不再把 Web 服务响应偏置误报为时钟故障。
+- 为三台相机的 root 账户安装本机专用 Ed25519 公钥，`system_doctor.sh` 自动使用
+  `~/.ssh/insight_camera_ed25519`，日常巡检不再要求输入相机密码；密码和私钥均未写入仓库。
+  使用 `BatchMode=yes` 逐台执行只读 `ntpdate -q` 验证免密登录，三路均成功；本次未执行校时、
+  服务重启或相机重启。
 - 中断录制检查改为核对当前配置和实际录制路径下的 `_staging` 目录；Dashboard API 中启动
   时留下的历史 recovery 文本只作证据，目录已删除时不再持续误报。真机删除指定的旧
   `insight_record_20260713_154448` 后复验，该项由警告恢复为正常。
