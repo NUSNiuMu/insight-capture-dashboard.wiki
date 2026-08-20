@@ -4,6 +4,30 @@
 
 ---
 
+## 2026-08-20 · 清理语音回复文案的影子重复定义
+
+**提交**：`9a92c58`（`main`）
+
+- 根因：`insight_capture/voice/service.py` 里保留着一份完整的 `CANNED_REPLIES`、
+  `LOCAL_COMMAND_ALIASES` 等旧实现（连同 `normalize_transcript`、`AlsaCapture` 等约
+  300 行函数/类），文件末尾又用 `from insight_capture.voice.{audio,commands,replies}
+  import ...` 把同名变量重新绑定为拆分模块里的新实现——Python 模块级 import 在加载时
+  执行，后绑定的必然覆盖前面的，所以这份内联旧代码从未真正生效过，纯粹是误导性的
+  死代码。
+- 更麻烦的是内容已经分叉：`CANNED_REPLIES` 里 8 条播报（`capture_check_not_ready`、
+  `recording_stopped` 等）的死代码版本用词是"左右手相机"+"两路全局定位"，与
+  `commands.py`/`preflight.py` 当前的双手+头部三相机架构一致，明显是曾经想更新的
+  文案；但因为被静默覆盖，设备这段时间一直在说 `replies.py` 里更早、更笼统的旧版本
+  （"三台相机""检查定位状态"）。
+- 处理方式：以死代码里更新的措辞为准合并进 `replies.py`（唯一生效来源），删除
+  `service.py` 里约 330 行被覆盖的旧定义，并把散落的内联播报（"没听清。"、
+  "OpenClaw 暂时不可用。"）收成 `replies.py` 里的具名常量，避免以后再有人对着
+  `service.py` 改一句没有任何效果的话。
+- 验证：`tests/voice/` + `tests/test_deploy_voice.py` 63 项在宿主机与
+  `insight-dashboard` 容器内均全部通过；`import insight_capture.voice.service` 后
+  确认 `CANNED_REPLIES`/`LOCAL_COMMAND_ALIASES` 均解析到 `replies.py`/`commands.py`
+  的最新值。
+
 ## 2026-08-19 · 修复 E3 音响热插拔后不恢复
 
 **提交**：`9cc46c0`（`main`）
