@@ -4,6 +4,19 @@
 
 ---
 
+## 2026-08-20 · 区分 GStreamer 扫描噪声与真实录制盘告警
+
+**提交**：`f157fb6`（`main`）
+
+- 系统医生不再把本项目未使用的 Jetson GStreamer 显示输出和 CSI Argus 输入插件因
+  `libGLESv2` 缺失产生的扫描信息算作高风险错误；WebRTC、NVJPEG 等实际使用插件的加载
+  失败仍会正常报警，并增加了回归测试。
+- 录制策略继续保持 U 盘优先：`/dev/sda1` 挂载到
+  `/media/nvidia/INSIGHT_USB/rosbags` 时写入 U 盘，U 盘缺失时回退到 NVMe。没有为了清零
+  报告而把主录制路径固定为 NVMe，也没有屏蔽 `storage_fallback` 告警。
+- 验证：完整测试 192 项通过；真机复检故障为 0，GStreamer 日志检查恢复正常。当前机器
+  未检测到 `/dev/sda1`，所以前检和存储检查仍各报告一次同源的 U 盘缺失警告。
+
 ## 2026-08-20 · 修复相机 USB 重连后的 RPS 自动恢复
 
 **提交**：`0fe8778`（`main`）
