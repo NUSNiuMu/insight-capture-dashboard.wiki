@@ -4,6 +4,20 @@
 
 ---
 
+## 2026-08-20 · 修复相机 USB 重连后的 RPS 自动恢复
+
+**提交**：`0fe8778`（`main`）
+
+- 根因：开机 oneshot 服务能把三张相机网卡的 `rps_cpus` 写成 `3e`，但相机 USB 重连会
+  重建 cdc_ncm 网卡并恢复为 `00`。旧 udev 规则匹配 `KERNEL=="enx*"`，而 add 事件开始
+  时内核名仍是临时的 `usbN`，所以重连事件没有命中。
+- 处理：规则改为匹配 udev 计算出的 `ID_NET_NAME=="enx*"`，并把这个最终接口名传给
+  `configure_camera_network.sh`；新增部署回归测试，防止规则退回到匹配临时内核名。
+- 验证：安装规则后，真实重启 Insight3 B；网卡从 ifindex `32` 重建为 `36`，重建后
+  `rps_cpus=3e`，且 `insight-camera-network.service` 的启动时间未变化，确认恢复来自
+  udev 而非人工重启服务。三张网卡均为 `3e`，Insight3 B 图像恢复到 `29.98 fps`；系统
+  医生复检 `network.rps` 正常、故障数为 0，完整测试 191 项通过。
+
 ## 2026-08-20 · 相机未连接优先于校准提示播报
 
 **提交**：`d4450dc`（`main`）
