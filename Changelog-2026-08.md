@@ -4,6 +4,27 @@
 
 ---
 
+## 2026-08-20 · 简化未校准时的语音/状态播报
+
+**提交**：`00c62bb`（`main`）
+
+- 现象：语音说"开始录制"或"系统状态"，在设备尚未校准时会逐条念出技术细节，例如
+  "无法开始录制，insight3_a全局定位未就绪；insight3_b全局定位未就绪；insight3_a位姿
+  数据不新鲜。"——信息准确但太啰嗦，操作员听着费劲。
+- 根因：这句话由 `PreflightChecker.speech()`（`insight_capture/runtime/preflight.py`）
+  统一生成，`开始录制`、`系统状态`两个语音命令和只读的 `/api/preflight` 都共用同一份
+  文本，之前只是把失败列表前3条拼起来念。
+  - 关联但未处理：`recording_stopped` 播报（`insight_capture/voice/replies.py`）此前由
+    并发的另一个改动同步更新为"录制已经结束，请重新校准。"，配合本仓库切换到"每次录
+    制后都要重新校准"的新流程；本次改动与其独立、互不冲突。
+- 处理：失败集合里只要出现 `mapping_not_ready` 或 `localization_not_ready`，直接短路
+  返回"目前没有校准，请说开始校准。"，不再列出各相机的技术细节；`failures` 数组本身
+  不变，web 端仍能看到完整诊断信息。存储、话题缺失等其它失败类型暂不改动。
+- 验证：`tests/runtime/test_capture_runtime.py`、`tests/voice/`、
+  `tests/web/test_settings_routes.py` 共75项全部通过；重启 `insight-dashboard` 容器后
+  用只读的 `GET /api/preflight`、`GET /api/system/status` 在真机（当前确实未校准）上
+  确认两个接口都返回了简化后的这句话。
+
 ## 2026-08-20 · 新增系统深度诊断与显式修复
 
 **提交**：`02be52e`、`833b26a`、`c4db267`、`47073db`、`0db8e2a`、`d69d4c4`、`df6b928`、`cc9d2cf`、`158c1f9`、`0917983`（`main`）
