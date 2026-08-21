@@ -4,6 +4,22 @@
 
 ---
 
+## 2026-08-21 · 任务集持久化与首次回放轨迹修复
+
+**提交**：`ab1a06b`（`main`）
+
+- 修复 prepared playback 首次点击时，首帧轨迹 snapshot 会被后端激活期间的实时
+  WebSocket Pose 覆盖、后续 delta 因缺少起始序列而被丢弃的问题；现在先完成后端激活，
+  再切换播放态并注入首帧 snapshot，准备期间也不再接收实时 Pose 覆盖。
+- 3D 页面删除 OBS mode 和 Set station 控件、OBS 降载分支，以及设置检测位的 HTTP 与
+  离线语音入口。
+- Task Set 改为稳定的 `task_id` 目录，不再按日期创建 Session；Sessions 页面可选择并进入
+  任务集，退出再进入继续原 Take 编号。普通录制写入当前存储根目录的 `<task_id>/` 子目录，
+  断电恢复也保留该归属；升级时只迁移当前 Session 的轻量元数据，raw bag 不移动。
+- 验证：相关 runtime、录制、prepared playback、任务路由和语音测试共 102 项通过；真机
+  API 已从 `20260821-cup_stacking-004` 迁移为 `cup_stacking`，原 Take 1 保留、下一条为 2；
+  无头首播探针在第一次 Play 后约 0.73 秒得到三路 19/20/19 个轨迹点，页面无 OBS/Set station。
+
 ## 2026-08-21 · 校准录制支持左目回放
 
 **提交**：`3e05a76`（`main`）
