@@ -4,6 +4,20 @@
 
 ---
 
+## 2026-08-21 · 修复校准录制时前端被循环重启
+
+**提交**：`b0c7e9c`（`main`）
+
+- 根因不是网页代码崩溃，而是 `run_dashboard.sh` 的 DDS 恢复循环仍把 raw-only 下两路
+  Insight3 校正图 stale 当作断流，每 30 秒向 Dashboard 发送 SIGTERM；脚本只在刚启动时
+  检查一次录制状态，之后开始的校准录制无法阻止重启。
+- launcher 现在复用原生 `vio_100hz` 存活字段，把“双 Insight3 校正图 stale、原生 VIO
+  fresh”识别为正常 raw-only 状态；并在每一次重启前重新读取录制状态，任何录制中都退出
+  恢复循环，不再中断 Dashboard、前端或 recorder。
+- 验证：Docker 事件确认旧退出为外部 SIGTERM/143，不是 watchdog；当前实机 raw-only 判定
+  `launcher_all_cameras_live=true`，相关测试 23 项通过。Playwright 实测首页 HTTP 200、完整
+  渲染且无失败资源。现场校准 bag 已落盘 21.089 秒、17 topic、25,323 条消息、849 MiB。
+
 ## 2026-08-21 · 删除麦克风方向性测试工具
 
 **提交**：`7dd1f12`（`main`）
