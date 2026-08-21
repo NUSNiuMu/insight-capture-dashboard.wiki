@@ -4,6 +4,22 @@
 
 ---
 
+## 2026-08-21 · 修复 raw-only 校准录制误报相机断开
+
+**提交**：`f870343`（`main`）
+
+- 根因是 Insight3 切到只发未校正图像后会主动停止 Dashboard 的校正预览，旧校准前检、
+  录制中 QC 和 participant watchdog 仍用校正图新鲜度判在线，因而会拒绝录制、误报异常，
+  甚至在未录制时主动退出 Dashboard。
+- 校准录制现在不再检查校正预览和全局定位；仍严格要求 16 个非 latched topic 有发布者，
+  并在启动前实际读取四路未校正双目原图。普通录制的三相机、建图和定位门槛保持不变。
+- Dashboard 新增每台相机原生 `vio_100hz` 轻量存活检查；watchdog 只有在图像、展示 Pose
+  和原生 VIO 全部停止时才按链路掉线重启。持续诊断日志会把双 Insight3 校正图 stale、
+  原生 VIO fresh 识别为 `insight3_raw_only_detected=true`，不再生成掉线误报。
+- 验证：相关测试 92 项通过；真机四路 raw image payload 均在约 1.5–1.8 秒内到达；两路
+  Insight3 校正预览为空但原生 VIO 约 2–12 ms 新鲜，Dashboard 越过旧 15 秒阈值仍稳定，
+  新监控快照 `active_faults=[]`。未启动录制，因此没有产生测试 bag。
+
 ## 2026-08-21 · 新增相机掉线持续监控与自动归因
 
 **提交**：`2e8a7f0`（`main`）
