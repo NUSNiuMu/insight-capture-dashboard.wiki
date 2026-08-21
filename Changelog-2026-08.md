@@ -4,6 +4,18 @@
 
 ---
 
+## 2026-08-21 · Mapping 核心代码补充中文阅读注释
+
+**提交**：`1930073`（`main`）
+
+- 为 `insight_capture/runtime/mapping/` 全部 20 个 Python 模块补充中文模块说明、
+  docstring 和关键行内注释，覆盖坐标系约定、线程边界、双目三角化、地标确认、PnP、
+  多帧共识、VIO 连续性、EKF、位姿图以及 TensorRT/IPC 数据链。
+- 明确区分生产稀疏建图、构建期 ONNX 导出、内部稠密验证和兼容导出代码，重点说明
+  当前是“位姿图优化 + 地标重融合”而非完整 BA；本次没有修改任何运行逻辑或参数。
+- 验证：Mapping 全目录 `compileall` 通过；全局定位、VIO 连续性和 Dashboard Mapping
+  状态桥相关测试共 14 项通过；暂存差异 whitespace 检查通过。
+
 ## 2026-08-21 · Sessions 支持完整任务集管理
 
 **提交**：`0ca7c18`（`main`）
