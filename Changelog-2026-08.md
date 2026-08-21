@@ -4,6 +4,22 @@
 
 ---
 
+## 2026-08-21 · 新增语音 VIO 校准录制模式
+
+**提交**：`5b016f0`（`main`）
+
+- 新增免唤醒固定命令“录制校准模式”，直接创建独立的
+  `vio_calibration_时间戳` MCAP；仍说“停止录制”结束，并使用专用开始/结束播报。
+- 录制内容固定为 Insight3 A/B 的左右未校正 `image_raw`、左右 `camera_info`、IMU、
+  `vio_100hz`、`vio_image`、`vio_status` 和公共 `/tf_static`，合计 17 个 topic；明确不含
+  `/insight_global/.../pose`，也不占用叠杯子 Task/Take 编号。
+- 该模式用于调试相机原生 VIO，因此前检不要求 Insight9 建图或 Insight3 全局定位；但会
+  要求全部 16 个连续 topic 有 publisher，并临时订阅四路 raw image 各读取一帧，避免把
+  “存在空 publisher”误判成可录制。
+- 验证：专项 73 项测试通过，Python 编译与差异检查通过；运行容器注册新 POST 路由，
+  四路 raw payload 实测均在约 1.6–2.7 秒内到达；Dashboard 和宿主机语音服务已安全重启，
+  USB 音频控制接口正常。未实际启动 rosbag，因此没有产生测试 bag。
+
 ## 2026-08-21 · 回放轨迹随模型推进并平滑模型动画
 
 **提交**：`dce09b5`（`main`）
