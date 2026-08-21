@@ -4,6 +4,21 @@
 
 ---
 
+## 2026-08-21 · 新增相机掉线持续监控与自动归因
+
+**提交**：`2e8a7f0`（`main`）
+
+- 新增 `tests/diagnostics/monitor_camera_failures.py`，持续把 Dashboard 图像新鲜度、
+  相机 HTTP/ROS Domain/标称帧率、USB 网卡计数、Dashboard 后端 PID 和内核 USB 事件
+  写入同一份 JSONL 时间线；异常开始与恢复只记录一次，100 MiB 自动分卷。
+- 相机身份按设备实时返回的 `cameraNamespace` 动态映射，不把 Insight3 A/B 固定绑定到
+  某个 IP；相机升级或重连后地址变化只记录迁移事件，多个在线地址声明同一身份才判冲突。
+- 自动区分多路 USB 同时断开、单相机未发现、相机在线但图像/DDS 大包停流、Dashboard
+  后端退出、ROS Domain 不一致、控制 API 降级、网络错误计数增长和持续低帧率。
+- 验证：相机升级现场实测捕获 USB 断开与重新枚举；Insight3 A 回到 `.10.1`、Insight3 B
+  回到 `.20.1` 后均按实际身份识别。专项及相关 watchdog/system-doctor 测试 33 项通过；
+  用户级 `insight-camera-monitor.service` 已运行，日志写入 `outputs/camera_diagnostics/`。
+
 ## 2026-08-21 · 新增语音 VIO 校准录制模式
 
 **提交**：`5b016f0`（`main`）
