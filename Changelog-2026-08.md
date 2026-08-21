@@ -4,6 +4,19 @@
 
 ---
 
+## 2026-08-21 · 校准录制支持左目回放
+
+**提交**：`3e05a76`（`main`）
+
+- prepared playback 读取 `recording_manifest.json` 的 `vio_calibration` 标记后，固定将
+  Insight3 A/B 映射到各自 `infra1/image_raw` 左目画面；右目仍完整保留在原始 MCAP，
+  但不进入浏览器合成视频。普通录制继续使用原有 rectified stream，不会误切换。
+- 校准回放的 3D 数据同步改用两台 Insight3 各自的原生 `vio_100hz`，无需依赖校准模式下
+  本来就不存在的 `/insight_global/.../pose`。
+- 验证：prepared playback 21 项测试通过；真实 849 MiB 校准包生成 632 帧、21.07 秒、
+  1280×720 H.264 回放，两路左目各 422 个源帧，两条原生 VIO 轨迹覆盖率均为 100%；
+  `/bags` 返回 200，视频 Range 请求返回 206，回放状态成功进入 `playing` 后已正常停止。
+
 ## 2026-08-21 · 修复校准录制时前端被循环重启
 
 **提交**：`b0c7e9c`（`main`）
