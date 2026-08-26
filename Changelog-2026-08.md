@@ -4,31 +4,15 @@
 
 ---
 
-## 2026-08-26 · RViz 建图视图提高实时流畅度
+## 2026-08-26 · 撤回 RViz 运行时验证改动
 
-**提交**：`7a3e0e4`（`main`）
+**提交**：`a79b30c`（`main`）
 
-- RViz 新增 Insight9、Insight3 A/B 三路当前全局 Pose 箭头，直接消费已有 30 Hz 轻量
-  Pose topic；相机运动不再受完整历史 Path 的低频重建限制。
-- 仅在开发验证窗口期间，将三条最多 200 点的历史 Path 从 2 Hz 提到 5 Hz，并允许变化
-  稀疏点云最高 2 Hz 刷新；关闭 RViz 后 publisher 和 timer 仍全部销毁，日常采集负载不变。
-- 验证：runtime 测试 54 项全部通过；lite 实机 RViz 成功加载 3 个当前 Pose、3 条 Path
-  和稀疏点云图层，实测 Insight9 Path 约 5.05 Hz、Pose 约 30.01 Hz。退出后调试 Path
-  从 ROS graph 消失，状态恢复 `debug_topics_enabled=false`。
-
-## 2026-08-26 · RViz 调试输出按窗口生命周期动态开关
-
-**提交**：`eb52335`（`main`）
-
-- Insight9 mapper 和 Insight3 global localizer 新增 `SetBool` ROS service，可在不重启
-  进程、不丢当前地图和定位滤波状态的情况下，动态创建或销毁 RViz 专用点云、Path
-  publisher 与 Path timer；默认仍保持关闭，避免日常采集承担序列化和发布开销。
-- `tools/mapping_validation/run_validation.sh` 启动 RViz 前临时开启四个调试 topic 并清空
-  旧会话，关闭或中断 RViz 后由 trap 自动关闭；刚建立的地图继续留在运行中的服务里，
-  网页仍可查看，mapper/localizer 容器不会因切换调试模式而重建。
-- 验证：runtime 测试 53 项全部通过；lite 实机完整启动 RViz，点云和三条轨迹图层正常
-  加载且 RViz 订阅已建立。关闭窗口后四个调试 topic 全部从 ROS graph 消失，状态恢复
-  `debug_topics_enabled=false`，两个核心容器 ID 和地图 `session_id` 均保持不变。
+- 按现场决定完整撤回 `eb52335` 和 `7a3e0e4`，删除动态调试 topic service、30 Hz
+  Pose 图层及验证频率调整，代码树恢复到 `964e068` 的状态。
+- mapper/localizer 已在未录制状态下重建并加载回退代码；RViz 验证窗口保持关闭。
+- 验证：回退后的 runtime 测试 51 项全部通过，Python 编译和脚本语法检查通过；ROS
+  graph 中不再存在动态调试 service 或 RViz Path topic，后台建图服务保持在线。
 
 ## 2026-08-25 · 开始校准前检查三台相机实时数据
 
