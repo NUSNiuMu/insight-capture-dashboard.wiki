@@ -4,6 +4,18 @@
 
 ---
 
+## 2026-08-26 · RViz 建图视图提高实时流畅度
+
+**提交**：`7a3e0e4`（`main`）
+
+- RViz 新增 Insight9、Insight3 A/B 三路当前全局 Pose 箭头，直接消费已有 30 Hz 轻量
+  Pose topic；相机运动不再受完整历史 Path 的低频重建限制。
+- 仅在开发验证窗口期间，将三条最多 200 点的历史 Path 从 2 Hz 提到 5 Hz，并允许变化
+  稀疏点云最高 2 Hz 刷新；关闭 RViz 后 publisher 和 timer 仍全部销毁，日常采集负载不变。
+- 验证：runtime 测试 54 项全部通过；lite 实机 RViz 成功加载 3 个当前 Pose、3 条 Path
+  和稀疏点云图层，实测 Insight9 Path 约 5.05 Hz、Pose 约 30.01 Hz。退出后调试 Path
+  从 ROS graph 消失，状态恢复 `debug_topics_enabled=false`。
+
 ## 2026-08-26 · RViz 调试输出按窗口生命周期动态开关
 
 **提交**：`eb52335`（`main`）
