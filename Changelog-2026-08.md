@@ -4,6 +4,20 @@
 
 ---
 
+## 2026-08-26 · RViz 调试输出按窗口生命周期动态开关
+
+**提交**：`eb52335`（`main`）
+
+- Insight9 mapper 和 Insight3 global localizer 新增 `SetBool` ROS service，可在不重启
+  进程、不丢当前地图和定位滤波状态的情况下，动态创建或销毁 RViz 专用点云、Path
+  publisher 与 Path timer；默认仍保持关闭，避免日常采集承担序列化和发布开销。
+- `tools/mapping_validation/run_validation.sh` 启动 RViz 前临时开启四个调试 topic 并清空
+  旧会话，关闭或中断 RViz 后由 trap 自动关闭；刚建立的地图继续留在运行中的服务里，
+  网页仍可查看，mapper/localizer 容器不会因切换调试模式而重建。
+- 验证：runtime 测试 53 项全部通过；lite 实机完整启动 RViz，点云和三条轨迹图层正常
+  加载且 RViz 订阅已建立。关闭窗口后四个调试 topic 全部从 ROS graph 消失，状态恢复
+  `debug_topics_enabled=false`，两个核心容器 ID 和地图 `session_id` 均保持不变。
+
 ## 2026-08-25 · 开始校准前检查三台相机实时数据
 
 **提交**：`964e068`（`main`）
