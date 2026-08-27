@@ -3,6 +3,10 @@
 > 当前基线：2026-08-05。该 localizer 自 v2.0.0 起随客户发布运行；Insight9
 > 稀疏地图是唯一在线基准，旧 AprilTag 在线对齐已删除。
 
+自 2026-08-27 起，UMI cube marker 作为同一 localizer 内的第二种低频绝对观测源，
+与自然地图重定位共用 `T_map_odom` EKF。几何、配置和验证边界见
+[UMI Cube Marker 相对定位](UMI-Cube-Marker-相对定位)。
+
 ## 目标
 
 Insight3 的重定位不再把所有修正都固定交给 EKF 缓慢收敛。通过三帧 PnP 共识

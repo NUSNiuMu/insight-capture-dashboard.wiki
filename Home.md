@@ -19,13 +19,16 @@
   SE(3) 位姿图和历史地图重融合
 - [Insight3 自适应重定位](Insight3-自适应重定位) — 双路 2 Hz 重定位、大漂移直跳、
   小漂移 EKF 平滑和 `vio_only` 保持
+- [UMI Cube Marker 相对定位](UMI-Cube-Marker-相对定位) — 双夹爪多面二维码、
+  Insight9 相对观测、独立多帧共识与 EKF 融合
 - [LeRobot 与 UMI 数据集导出](LeRobot-与-UMI-数据集导出) — 20 Hz 数据布局、
   episode 切分、图像模式、质量删除边界和标定要求
 - [多任务机器人数据标注](多任务机器人数据标注) — 30 包生产复盘、独立标注仓库、
   可恢复批次状态机、可插拔任务和可迁移 Skill
 
-旧 AprilTag 在线对齐、MediaPipe hand pose、Qt 双窗口和 A/B 分屏 kiosk 均已从
-当前产品移除。当前本机显示是单个 Firefox kiosk；离线 Hand pose 只使用 WiLoR。
+旧的独立 AprilTag 在线对齐流程、MediaPipe hand pose、Qt 双窗口和 A/B 分屏 kiosk
+均已移除；当前 cube marker 是 Insight3 localizer 内的相对观测源，不是旧对齐服务。
+当前本机显示是单个 Firefox kiosk；离线 Hand pose 只使用 WiLoR。
 
 ## 变更日志
 
@@ -38,7 +41,7 @@
 ## 设备 profile
 
 所有设备共享 `main` 的同一份代码。设备差异只允许位于
-`config/devices/<profile>/{cameras.json,post_processing.json}`，由
+`config/devices/<profile>/{cameras.json,runtime.json}`，由
 `scripts/select_device.sh <jetson-nx|lite|lite-779>` 选择。不要在正在录制的
 机器上切换 profile。
 

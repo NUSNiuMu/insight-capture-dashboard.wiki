@@ -4,6 +4,26 @@
 
 ---
 
+## 2026-08-27 · UMI Cube Marker 融合 Insight3 全局定位
+
+**提交**：`ea2828d`（`main`）
+
+- Insight9 彩色相机以 10 Hz 检测两只夹爪 cube：Insight3 A 使用 ID 8–11，
+  Insight3 B 使用 ID 2–5；按 UMI 70 mm cube 和 60 mm marker 的实测面布局联合
+  求解刚体 PnP，并通过同时间戳的 Insight9 全局 Pose 与 Insight3 VIO 生成
+  `T_map_odom` 绝对观测。
+- Cube marker 使用独立的 3/5 帧共识，再与自然地图重定位共同更新 Insight3 的六自由度
+  误差状态 EKF；小修正平滑吸收，达到 150 mm 或 10 度的已确认修正执行 hard
+  relocalization。Jetson NX 当前 A/B 平移外参分别为 `[0,-58,90]` mm 与
+  `[0,-53,93]` mm，生产 profile 已设置 `apply_corrections=true`。
+- 支持现场实际发布的 Insight9 `CompressedImage`，状态消息公开 marker IDs、角点、内点、
+  重投影误差、观测/更新计数和修正模式；新增只读 rosbag shadow 回放工具，即使生产配置
+  已启用纠偏也不会修改在线 Pose。
+- 验证：runtime 测试 58 项全部通过，Python 编译、Compose 配置和差异检查通过；Take 54
+  回放 A/B 分别得到 132/148 个有效 PnP、重投影中位 0.87/0.81 px。B 局部相对误差中位
+  30.1 mm / 2.59 度；A 为 60.0 mm / 5.31 度且仍存在平面 PnP 错误分支，现场需持续监控
+  `hard_relocalizations`，不能把重投影误差当作绝对精度真值。
+
 ## 2026-08-26 · 撤回 RViz 运行时验证改动
 
 **提交**：`a79b30c`（`main`）
