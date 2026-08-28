@@ -4,6 +4,19 @@
 
 ---
 
+## 2026-08-28 · 修正录制期丢帧 QC 误报
+
+**提交**：`32e79a8`（`main`）
+
+- 明确 Dashboard 常驻图像订阅与原生 rosbag2 recorder 是两套独立 DDS reader；前者的
+  header gap 只作为 Dashboard 调度诊断，不再触发“持续丢帧”语音，也不再把实际完整的
+  Take 标记为 suspect。
+- 为未来真正来自 recorder 的实时完整性指标保留告警入口，但改为只有缺帧计数持续增长
+  才满足持续异常；一次历史累计缺口不会在三秒后被误判为持续丢帧。
+- 验证：Take 61–64 的 MCAP 深度检查均通过，三路图像约 30 Hz 且实际缺帧为 0；相关采集、
+  录制、任务和语音回归测试 96 项通过。Dashboard 在未录制状态下重启后 health 正常、
+  Preflight 通过，USB 仍使用 `/dev/sda1` 且无 fallback。
+
 ## 2026-08-27 · UMI Cube Marker 融合 Insight3 全局定位
 
 **提交**：`ea2828d`（`main`）
