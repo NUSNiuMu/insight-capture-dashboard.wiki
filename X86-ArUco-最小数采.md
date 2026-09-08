@@ -1,6 +1,6 @@
 # x86 ArUco 数采工作台
 
-2026-09-08，功能分支 `feat/x86-aruco-capture`，最新提交 `aad6c52`（工作台 `3630ac4`、全屏退出修复）（基础功能 `ac5091b`、部署支持 `0da48c5`）；尚未合并 main。
+2026-09-08，功能分支 `feat/x86-aruco-capture`，最新提交 `f8373b8`（热插拔 `f5c5578`、无关故障保留修复）；尚未合并 main。
 
 面向个人采集的独立单页：Insight9 自身 VIO + RGB 观察夹爪 cube，直接生成统一参考系下的左右 TCP。沿用现有 cube 几何和 TCP 外参，允许单面标记，完全不需要 SuperPoint/SuperGlue 或夹爪 VIO。
 
@@ -17,6 +17,15 @@
 - QC 展示各维度有效率与缺失时段，点击即可进入回放；导出预估与最终导出共用有效区间计算，参与手臂写入 episode 元数据。
 - 使用 [Anthropic frontend-design](https://github.com/anthropics/skills/tree/main/skills/frontend-design) 和 [Vercel Web Interface Guidelines](https://vercel.com/design/guidelines) 作为设计与交互检查参考；网页运行不依赖这些技能或外部 CDN。
 
+## 设备热插拔与扫描
+
+实时采集页展开“设备连接与端口”，扫描后选择 RGB 视频端口、编码器串口/波特率/左右手通道，再应用选择。可以保留原来的 ROS 输入；录制期间允许扫描，停止录制后才能换绑。
+
+- 设备可在服务启动时缺席。USB 相机/串口断开或持续无数据时自动重试；收到有效数据后清除对应故障，不清除其他设备与录制错误。
+- 优先使用 by-id 稳定设备标识，没有时使用 by-path 插口标识，重连重新解析实际节点。没有稳定标识的设备变号后可重新扫描选择，不猜测左右设备。
+- 选择保存在 `outputs/aruco-capture/_devices.json`，重启后保留；不修改 Git 配置模板。普通 RGB 与串口缺失时段继续计入 QC，不补造数据。
+- Docker 已配置动态设备目录及视频/USB 串口/ACM 权限，无需为新设备重建容器。Insight9 仍依赖原 ROS/VIO 驱动；VIO 中断超过 2 秒后恢复会使当前录制的后续位姿无效，需要新建录制。
+
 ## 启动
 
 在目标 Ubuntu 主机获取该分支后执行：
@@ -27,7 +36,7 @@ docker compose -f deploy/aruco/compose.yml up --build -d
 
 浏览器访问 `http://localhost:8770`。唯一配置入口为 `config/devices/x86-aruco/capture.json`。不切换原 Dashboard 的 live profile。
 
-[完整部署、配置和数据语义说明](https://github.com/NUSNiuMu/insight-capture-dashboard/blob/aad6c52/docs/X86_ARUCO_CAPTURE.md)
+[完整部署、配置和数据语义说明](https://github.com/NUSNiuMu/insight-capture-dashboard/blob/f8373b8/docs/X86_ARUCO_CAPTURE.md)
 
 ## 数据边界
 
@@ -53,3 +62,9 @@ docker compose -f deploy/aruco/compose.yml up --build -d
 - Chromium 完整操作：3D 几何与视角、无效帧隐藏 TCP、回放/逐帧、片段编辑、未保存离开保护、质量跳转、导出及手机宽度布局通过；合成录制导出 154 帧、3 个片段，与预估一致，无页面脚本错误。
 - muniu 已更新为 `insight-aruco-capture:aad6c52`，amd64 镜像约 554 MB；目标主机合成 ROS/串口链路导出 70 帧，完整有效率 98.8%。正式容器运行且无重启；当时未收到真实设备数据，物理定位与真实硬件采集尚未验收。
 - 最终 muniu 局域网 Chromium 验收通过：3D 引擎、全屏进入/退出、三工作区导航及 390 px 布局正常，无脚本错误，无外部资源请求。
+
+### 2026-09-08 热插拔验证与部署
+
+- muniu x86 上 13 项测试通过：缺席启动、真实伪终端分片串口数据、断线与设备变号恢复、相机子进程恢复、故障隔离、绑定持久化与录制保护。相机拔插使用模拟视频源，未执行物理 USB 拔插。
+- 真正 ROS 消息与伪终端串口验证在线换绑后恢复，导出 70 帧；VIO 长中断保护通过。浏览器扫描、保留未应用选择、保存/恢复绑定、故障清除及手机布局通过。
+- muniu 正式镜像为 `insight-aruco-capture:f8373b8`。设备查询返回 4 个视频采集端口、0 个串口；内置摄像头成功读取 46,584 字节 JPEG。Insight USB 端口可枚举但单帧试读超时，不能把端口存在当作实际数据就绪。
