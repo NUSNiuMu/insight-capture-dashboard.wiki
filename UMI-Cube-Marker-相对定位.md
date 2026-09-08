@@ -67,7 +67,11 @@ Cube marker 与自然地图重定位各有独立候选窗口，但最终更新�
 - Cube marker 观测噪声：10 mm / 1 度；
 - 小修正：进入 EKF，发布值按 1 秒时间常数平滑；
 - 达到 150 mm 或 10 度：已确认观测触发 hard relocalization；
-- 当前 `min_markers=1`，单 marker 连续稳定三帧也能形成观测。
+- 实际修正强制要求至少两个非共面标记面，每面至少三个 RANSAC 内点；即使配置为 `min_markers=1`，单面也不能修正。只看到单面时继续沿用 VIO，等待多面或自然特征定位。
+- 离线 shadow 模式仍允许 `min_markers=1`，用于分析单面歧义。
+
+头部位姿时间戳回退或 New Map 时，同时重置图像时间戳门槛、候选窗口和待处理队列。
+每次重置递增会话编号，检测过程中发生重置时，旧结果不能写回共识、诊断状态或定位。
 
 状态位于 `/insight_global/insight3_a/status` 与 `insight3_b/status` 的 `cube_marker` 字段，
 包含 `marker_ids`、角点/内点数、重投影误差、`observations`、`updates`、
@@ -97,7 +101,7 @@ python3 tools/diagnostics/replay_cube_marker_shadow.py \
 
 ## 验证边界与已知风险
 
-Take 54 回放结果：
+修复前的 Take 54 回放结果：
 
 | 相机 | 有效 PnP | 重投影中位 | 局部相对误差中位 |
 |---|---:|---:|---:|
@@ -109,4 +113,12 @@ Insight3 A 在 ID 9、10、9+11 等部分视角出现过平面 PnP 错误分支�
 `hard_relocalizations` 和换面连续性。像素重投影只能说明投影自洽，不能作为机械外参或
 全局定位绝对精度的独立真值。
 
-对应主仓库提交：`ea2828d`。
+2026-09-08 修复后，实际修正拒绝单面和共面内点。修复前可复现的约 0.54 px 角点扰动、
+三帧稳定错误解不再进入修正；正确的双面合成观测仍能恢复位姿。相关测试共 130 项通过，
+包括时间从 100 秒回退到 1 秒后的处理恢复，以及在途检测遇到时间回退/New Map 后的
+成功、未检测到和异常三种结果隔离。回归脚本位于
+`~/workspaces/insight_capture_tests/cube_marker_safety/test_regression.py`。
+验证时没有运行中的 Docker 容器，未进行在线 ROS 或真实相机部署验证；这些合成测试
+不能代替现场精度与覆盖率评估。
+
+对应主仓库提交：初始功能 `ea2828d`，安全修复 `b8b53bc`。
