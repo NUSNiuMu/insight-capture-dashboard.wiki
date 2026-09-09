@@ -4,6 +4,15 @@
 
 ---
 
+## 2026-09-09 · 默认启用 Babylon 粗线并评估原生客户端
+
+**提交**：`1dc1842`（main）
+
+- 按用户选择默认采用 GreasedLine，删除旧圆管实现和实验开关；保留固定拓扑/邻接缓冲区更新，300 点轨迹每条 600 顶点、598 三角形。预览目标仍为 25 FPS，不宣称本次修改提高端到端帧率。
+- 验证：构建、6 组邻接数据一致性检查、实际前端的缓冲区复用/容量切换/可见性/清空恢复/总开关/Keep trail 回归通过，无页面脚本错误；现场 Firefox 已加载新模块，三路真实视频正常。仅刷新浏览器，未重启采集/建图/定位，临时调试已关闭。
+- 原生客户端建议先做 PyQt5 + GstVideoOverlay + NVIDIA sink 三路视频面板验证，再评估 Qt Quick + Qt Quick 3D 的完整迁移。宿主机已有 PyQt5 和 NVIDIA 显示 sink，容器与 Qt QML 插件尚需适配；复用后端 API/姿态流和 GLB 资源，不把 NVMM/GLMemory 直连或三路 30 FPS 当作已验证。
+- 方案与官方资料见主仓库 `docs/NATIVE_PREVIEW_OPTIONS.md`；本轮仅调研原生客户端，尚未实现或部署。
+
 ## 2026-09-09 · Jetson 浏览器硬解与粗线隔离试验
 
 **提交**：`0f8c5f8`（`experiment/preview-rendering`，未合并 main）
