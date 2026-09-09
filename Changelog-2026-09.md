@@ -4,6 +4,16 @@
 
 ---
 
+## 2026-09-09 · 修正实时视频 FPS 统计并复核浏览器调度
+
+**提交**：`54ef063`（main）
+
+- 实时 FPS 按浏览器累计 `presentedFrames` 和 `presentationTime` 计算，回调次数另列；无 rVFC 时采用 media-quality 计数，重连/计数回退重置，停帧不保留旧值。
+- 现场 Firefox 三路视频每组约 24 秒：25 FPS 目标实际呈现 23.2–23.8 FPS，旧回调统计约 19 FPS；30 FPS 目标实际呈现 27–28 FPS，但定时器延迟 P95 从 13 ms 增至 22 ms，rAF 最大间隔约 101→150 ms。
+- 30 FPS 下短时跳过 `scene.render()`，rAF 间隔 P95 约 67→17.5 ms，支持 3D 与视频并行时存在绘制/合成/同步调度压力；尚未用原生 profiler 区分具体占比。默认保持 25 FPS，正常 3D 已恢复。
+- 验证：累计数跳跃、停帧、回退、重连及无 rVFC 回归通过；真实 Firefox API/WS/三路视频与 Chromium 无头页面无脚本错误。源码、dist、工程文档同步，kiosk 已加载；未重启采集/建图/定位服务，临时浏览器调试已关闭。
+- 详细数据见主仓库 `docs/ENGINEERING_NOTES.md`；原始样本在设备 `~/workspaces/insight_capture_tests/frontend_fps/`。短时结果不代表满负载录制或长时稳定性验收。
+
 ## 2026-09-08 · 数采设备自动重连与端口扫描
 
 **提交**：`f5c5578`、`f8373b8`（`feat/x86-aruco-capture`，未合并 main）
