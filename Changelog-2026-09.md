@@ -4,6 +4,15 @@
 
 ---
 
+## 2026-09-09 · Jetson 浏览器硬解与粗线隔离试验
+
+**提交**：`0f8c5f8`（`experiment/preview-rendering`，未合并 main）
+
+- Chromium 独立 profile 开启 Linux VA-API/NVIDIA 参数，仍为软件解码、硬件 codec 列表为空，EGL 初始化失败；系统两个 DRM 节点初始化 VA-API 均无法找到驱动。Jetson 原生 GStreamer H.264 编解码 30 帧正常 EOS，确认障碍在浏览器接入环境。
+- Babylon 9.14 粗线原型通过 `?trail=greased` 启用：300 点每条三角形 3588→598；固定拓扑并更新位置/邻接缓冲区，避免 `setPoints` 重建。真实 Firefox 多角度旋转、深度遮挡、清空/恢复、开关与 6 组邻接数据一致性检查通过。
+- 同屏真实三路视频 + 三条 300 点合成轨迹，每组约 24 秒；视频呈现约 22–24 FPS，圆管/粗线差异方向在两轮中不一致。完整场景同步 CPU 均值 4.83/4.84 ms，rAF P95 均约 83 ms，没有证明稳定的端到端收益；默认仍为圆管、25 FPS。
+- 已恢复正式页面并关闭临时调试服务，未重启采集、建图或定位后端，未修改网络。详细数据、方法与限制见实验分支 `docs/PREVIEW_RENDERING_TRIAL.md`，原始证据保存在设备 `~/workspaces/insight_capture_tests/frontend_fps/`。
+
 ## 2026-09-09 · 修正实时视频 FPS 统计并复核浏览器调度
 
 **提交**：`54ef063`（main）
