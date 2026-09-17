@@ -4,6 +4,16 @@
 
 ---
 
+## 2026-09-17 · Qt 实时预览按时间丢弃过期帧（隔离实验）
+
+**提交**：[`032730c`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/032730c)（`experiment/qt-live-frame-deadlines`，已推送 GitHub）
+
+- 对照网页版实时播放方式：原生实时 sink 启用时钟同步、QoS 和 50 ms 最大迟到容限；保留 50 ms jitter buffer 限制和解码后单帧覆盖队列。
+- 在实时 sink 入口按 segment/PTS 检查接收端播放时间，超过 150 ms 直接丢弃，避免队列虽短但仍播放上游旧帧。增加帧年龄及丢弃计数；150 ms 不是相机到屏幕的总延迟保证，回放与录制不使用该检查。
+- 实际 C++ 回调验证 700 ms 积压：30 FPS 丢弃 60/60 个过期帧，10 FPS 丢弃 20/20 个过期帧，新帧恢复正常；旧策略对照播放 60/60 个旧帧。真实三路视频 55 秒持续输出，generation 均为 1，并实际发生过期帧丢弃。
+- 现有含 B 帧 MP4 的暂停、跳到 5 秒、继续播放通过，正常 DPB 保留、过期帧计数为 0。脚本及测试构建位于 `~/workspaces/insight_capture_tests/native_latency_20260917/`。
+- 隔离 worktree：`/tmp/insight-qt-live-deadlines`。未替换常驻 Qt、未重启后端；长时间实际屏幕延迟仍需动态画面对照验收。
+
 ## 2026-09-10 · Qt 模型朝向与实时/回放布局对齐
 
 **提交**：`1d78845`（`experiment/qt-native-dashboard`）
