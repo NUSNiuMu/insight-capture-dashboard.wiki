@@ -4,6 +4,15 @@
 
 ---
 
+## 2026-09-20 · 提交并合并 Native Qt 实时预览防积压改动
+
+**提交**：[`c51314a`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/c51314a)（`main` 与 `experiment/qt-native-dashboard`）。
+
+- 按用户要求提交此前本地保留的 `native_dashboard/video.cpp`、`video.h`：实时解码后仅保留最新一帧，RTP jitter buffer 设置 50 ms 并允许超限丢包，增加关键帧请求与等待，以及队列丢帧和已配置 jitter buffer 数量的诊断计数。回放管线不变。
+- 本次重新完成 Jetson Qt Release 全量构建；直接链接当前 `video.cpp` 的 C++ 测试通过嵌套 jitter buffer 回调、非目标元素过滤、overrun 回调、诊断字段、关键帧恢复管线和停止清理检查。
+- 合成慢显示端对照：旧管线帧积压中位数 1198 ms，新管线 20 ms、最大约 31 ms，主动跳过 35 帧且最后一帧仍为最新帧。这是合成管线结果，不是相机到屏幕的端到端延迟承诺。
+- 本次未重启服务、未替换物理显示器上的网页，也未重新部署 Native Qt 运行二进制；未带入另一个实验分支的 150 ms 过期帧丢弃逻辑。独立测试源码保存于 `~/workspaces/insight_capture_tests/native_latest_20260920/`。
+
 ## 2026-09-20 · 将 Qt 前端、网页版手册及自动恢复修复合入 main
 
 - 按用户要求，将 `experiment/qt-native-dashboard` 的 11 个已提交改动快进合并至 `main`，从 `1dc1842` 更新到 [`cae2b0c`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/cae2b0c)，保留原提交历史，无冲突。
