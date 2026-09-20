@@ -4,6 +4,18 @@
 
 ---
 
+## 2026-09-20 · USB 网卡重建后自动恢复 DDS 与网页三路视频
+
+**提交**：[`cae2b0c`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/cae2b0c)（`experiment/qt-native-dashboard`，未合入 main）。
+
+- 修复上一版“仅等待”策略的缺口：USB CDC-NCM 网卡删除后，旧 Fast DDS socket 的多播成员关系丢失。同名、同 IP 的新网卡拥有新的 ifindex，保留后端进程本身不足以保证发现恢复。
+- watchdog 每 5 秒识别实际 CDC-NCM 链路本地接口，按名称、ifindex、IPv4 地址重新加入默认 DDS 发现组。辅助 socket 不绑定端口、不订阅图像，不替换 reader、不重启容器；录制和回放期间也可维护，失败限频记录并重试。仅针对 Linux 默认 Fast DDS UDPv4 多播发现，不承诺自定义发现组或变更 DDS locator 地址的恢复。
+- 移除启动脚本因相机超时反复重启容器的循环，等待超时后仍打开前端；手动启动加载代码时的一次重启及录制保护保持不变。PDF 和 Native Qt 未改动。
+- 84 项 Python/启动脚本检查、13 项前端恢复检查通过。隔离容器连续三次重建网卡，旧 UDP socket 均恢复；两个独立网络命名空间内，真实 Fast DDS 接收进程在网卡重建后持续无数据，启用修复约 3.5 秒后接收计数由 38 增至 75，未重启接收进程。
+- 确认未录制后于 16:47:30 做一次部署重启。随后用户重启全部三路相机进行验收：A/B/Head 的 ifindex 33/32/34 变为 44/45/46，16:49:27 自动加入发现组；16:49:57 两路 Insight3 图像/VIO 恢复，16:50:00 三路全部恢复，16:50:02 物理显示器 Firefox 三路均有呈现帧。恢复后输入约 30 FPS，网页约 23–24 FPS。
+- 验收期间容器启动时间保持 16:47:30，后端 PID 81790、Firefox PID 82001 和 WebRTC worker PID 82216 不变；未刷新网页、未重启容器、未创建额外 ROS 探针。三路约一分钟的断流含设备上电过程，不作为固定恢复时延承诺；USB/电池 12V 上电要求仍有效。
+- 可复核脚本、隔离测试结果与现场时间序列：`~/workspaces/insight_capture_tests/dds_recovery_20260920/`。
+
 ## 2026-09-20 · 相机掉线不再退出后端或关闭网页窗口
 
 **提交**：[`b15f3c7`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/b15f3c7)（`experiment/qt-native-dashboard`）。
