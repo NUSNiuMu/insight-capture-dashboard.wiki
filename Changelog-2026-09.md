@@ -4,6 +4,16 @@
 
 ---
 
+## 2026-09-20 · 相机掉线不再退出后端或关闭网页窗口
+
+**提交**：[`b15f3c7`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/b15f3c7)（`experiment/qt-native-dashboard`）。
+
+- 现场 Docker 事件确认：16:00:02 后端以 exit 1 退出，同容器 Firefox 的 exec 以 137 结束。网页内的视频重连无法在浏览器进程已退出时工作。
+- 按用户要求保留原部署方式，取消相机断流超过 15 秒、初次等流超过 60 秒触发的进程退出。保持现有 DDS reader 和 HTTP/WS 服务，限频告警并等待供流恢复；正常恢复时记录日志，ROS 执行线程真正崩溃的处理不变。未拆分浏览器容器，未改 PDF。
+- 61 项运行时测试及 6 项新增独立断流策略测试通过。实际 Fast DDS 隔离话题测试停发 23 秒，接收进程 PID 150 不变，计数从 113 恢复至 265；没有操作真实相机或地图。此测试验证发布端重新上线，不等同于真实 USB 网卡重建验证。
+- 确认未录制后执行一次部署重启，恢复 Jetson 显示器上的 2560x1440 Firefox 空间页面。三路输入约 30 FPS，浏览器呈现约 23 FPS，均 visible 且非 stale；启动时间为 2026-09-20 16:10:25，部署后 restart count 为 0。
+- 复核脚本：`~/workspaces/insight_capture_tests/camera_wait_20260920/`。USB 松脱仍须按设备要求先接 USB，再拔插电池上的 12V 相机供电；若网卡重建后 DDS 仍不恢复，应独立排查发现链路，不能将窗口保活当作数据恢复证明。
+
 ## 2026-09-20 · 网页实时视频自动恢复与 Native Qt 对齐
 
 **提交**：[`e1dea39`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/e1dea39)（`experiment/qt-native-dashboard`）。
