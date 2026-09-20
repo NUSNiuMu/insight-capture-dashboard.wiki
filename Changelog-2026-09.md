@@ -4,6 +4,17 @@
 
 ---
 
+## 2026-09-20 · 网页实时视频自动恢复与 Native Qt 对齐
+
+**提交**：[`e1dea39`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/e1dea39)（`experiment/qt-native-dashboard`）。
+
+- 删除 WebRTC 最多 5 次重试和 `webrtc_unavailable` 永久停试限制；失败后每 3 秒持续重试，首次或播放中连续 12 秒无新帧则重建连接，恢复期间保留 JPEG 回退。
+- 关闭旧连接时先隔离回调，再清理计时器、呈现帧回调及监听器；异步协商和统计结果不能覆盖新连接。后台页、暂停 rosbag 回放不误判停帧；预处理回放、相机收起和页面退出不重新启动实时视频。
+- 同步构建源码与 dist，并更新页面入口和相机模块缓存版本。刷新现有页面即可使用，不需要重启后端；本次没有修改 PDF 或 Native Qt 文件。
+- 13 项确定性回归测试通过。隔离 Chromium 使用真实 WebRTC 视频验证连续 7 次不可用后第 8 次恢复、播放后停帧重连、信令断开、暂停预处理回放和退出清理，无页面脚本异常。
+- 独立 Firefox 实机验证三路 `video/H264`：只关闭测试浏览器 Insight3 A 连接后，会话数由 3 变 4，恢复后 4 秒内 A/B/Insight9 呈现帧增量为 96/96/100，无页面脚本异常。Firefox WebRTC 的 quality 帧计数为 0，因此验证使用 rVFC 累计呈现帧；代码也兼容无 rVFC 且 quality 计数为 0 的浏览器。
+- 测试脚本与原始计数保存在 `~/workspaces/insight_capture_tests/web_recovery_20260920/`。未拔插真实相机、未重启采集服务、未操作录制或地图；前端重连不能替代 USB 松脱后的 12V 相机重新上电。
+
 ## 2026-09-20 · 手册补充相机上电与 USB 断连恢复提示
 
 **提交**：[`9ea005e`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/9ea005e)。
