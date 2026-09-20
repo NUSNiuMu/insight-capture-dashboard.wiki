@@ -2,9 +2,9 @@
 
 面向采集操作员的独立中文手册，10 页，包含 7 张于 2026-09-20 在 Jetson 本机重新截取的实际页面图片。仅介绍网页版，不包含 Native Qt。
 
-- [下载 PDF](https://github.com/NUSNiuMu/insight-capture-dashboard/raw/44264c2/docs/JETSON_FRONTEND_USER_MANUAL.pdf)
-- [HTML 源文档](https://github.com/NUSNiuMu/insight-capture-dashboard/blob/44264c2/docs/JETSON_FRONTEND_USER_MANUAL.html)
-- [本次文档提交](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/44264c2)
+- [下载 PDF](https://github.com/NUSNiuMu/insight-capture-dashboard/raw/9ea005e/docs/JETSON_FRONTEND_USER_MANUAL.pdf)
+- [HTML 源文档](https://github.com/NUSNiuMu/insight-capture-dashboard/blob/9ea005e/docs/JETSON_FRONTEND_USER_MANUAL.html)
+- [本次文档提交](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/9ea005e)
 
 在 Jetson 桌面终端执行：
 
@@ -13,7 +13,9 @@ cd /home/nvidia/insight-capture-dashboard
 ./scripts/run_dashboard.sh --jetson
 ```
 
-此命令打开本机 Firefox 全屏窗口，不是无头浏览器。后端已经运行时可在本机 Firefox 打开 `http://127.0.0.1:8765/3d`；不使用 SSH 转发。
+**重要：设备启动时，先连接三路相机 USB 线，等待 Jetson 开机完成，再插上电池上的 12V 相机供电线。**
+
+**由于 Insight 产品限制，USB 松脱后仅重插 USB 无效。先接好 USB，再拔下并重新插入电池上的 12V 相机供电插头，相机才会重新被发现。** PDF 首页和排障页已用红色标注。
 
 手册覆盖全部九个网页入口：任务、空间视图、录制库、数据集、评分、手部重建、轨迹优化、录制与设置。统一坐标章节说明 Insight9 建立公共地图、Insight3 A/B 通过共同静态场景重定位，以及头部观察夹爪立方体至少两个非共面标记面的辅助定位方法；同时区分视频在线、全局定位和采集检查通过。
 

@@ -4,6 +4,15 @@
 
 ---
 
+## 2026-09-20 · 手册补充相机上电与 USB 断连恢复提示
+
+**提交**：[`9ea005e`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/9ea005e)。
+
+- 按现场操作要求，首页新增红色提示：先接 USB、等待 Jetson 开机完成、再接电池 12V 相机供电；USB 松脱后须先接 USB，再拔插该 12V 供电接头，不能仅重插 USB。
+- 删除指定的浏览器启动说明段落及独立 URL 块，保留 `./scripts/run_dashboard.sh --jetson`；排障页同步红色恢复提示。
+- 重新生成 A4 10 页 PDF，验证中文内容、全部图片加载、页脚无重叠及首页渲染；本次仅修订文档，未重启服务或改动视频重连逻辑。
+- 最新下载：[Jetson 网页版前端使用手册](Jetson-网页版前端使用手册)。
+
 ## 2026-09-20 · Jetson 网页版前端图文 PDF 手册
 
 **提交**：[`44264c2`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/44264c2)（当前分支 `experiment/qt-native-dashboard`，文档内容仅覆盖网页版）。
