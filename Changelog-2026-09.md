@@ -4,6 +4,17 @@
 
 ---
 
+## 2026-09-20 · Jetson 网页版前端图文 PDF 手册
+
+**提交**：[`44264c2`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/44264c2)（当前分支 `experiment/qt-native-dashboard`，文档内容仅覆盖网页版）。
+
+- 新增独立 10 页中文 PDF、HTML 源稿及 7 张本次实机页面截图，覆盖全部九个网页入口与完整采集流程，不以 README 代替使用说明。
+- 启动命令明确为 `./scripts/run_dashboard.sh --jetson`：在 Jetson 本地打开 Firefox 全屏窗口，不使用 SSH 或无头浏览器作为用户入口。
+- 专页讲解三相机公共坐标：Insight9 建图、左右手自然特征重定位、多面立方体标记辅助定位、现场验证以及 New map 的影响。
+- 本次三路图像约 10 秒计数 303/302/302，VIO 持续更新，最终网页截图为 3/3 streams online；双手尚未输出全局 Pose，手册明确区分视频在线和空间定位完成。
+- A4 10 页、中文文本提取、图片加载和全页无页脚重叠检查通过；视觉检查启动页、三路视频页和坐标说明页通过。
+- 下载入口：[Jetson 网页版前端使用手册](Jetson-网页版前端使用手册)。
+
 ## 2026-09-17 · Qt 实时预览按时间丢弃过期帧（隔离实验）
 
 **提交**：[`032730c`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/032730c)（`experiment/qt-live-frame-deadlines`，已推送 GitHub）
