@@ -4,9 +4,16 @@
 
 ---
 
+## 2026-09-20 · 将 Qt 前端、网页版手册及自动恢复修复合入 main
+
+- 按用户要求，将 `experiment/qt-native-dashboard` 的 11 个已提交改动快进合并至 `main`，从 `1dc1842` 更新到 [`cae2b0c`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/cae2b0c)，保留原提交历史，无冲突。
+- 合并范围包括 Native Qt 前端及已提交的改进、网页版图文 PDF 手册、网页持续重连、后端掉线保活和 USB 网卡重建后的 DDS 发现恢复。
+- 在独立工作目录完成合并，63 项运行时与启动脚本回归测试通过；合并后的文件树与此前已实机验证的实验分支完全一致。
+- 未提交的 `native_dashboard/video.cpp`、`video.h` 本地改动未带入 main；现场 checkout 继续保留在实验分支，本次未重启容器、浏览器或相机。
+
 ## 2026-09-20 · USB 网卡重建后自动恢复 DDS 与网页三路视频
 
-**提交**：[`cae2b0c`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/cae2b0c)（`experiment/qt-native-dashboard`，未合入 main）。
+**提交**：[`cae2b0c`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/cae2b0c)（原 `experiment/qt-native-dashboard`，现已合入 main）。
 
 - 修复上一版“仅等待”策略的缺口：USB CDC-NCM 网卡删除后，旧 Fast DDS socket 的多播成员关系丢失。同名、同 IP 的新网卡拥有新的 ifindex，保留后端进程本身不足以保证发现恢复。
 - watchdog 每 5 秒识别实际 CDC-NCM 链路本地接口，按名称、ifindex、IPv4 地址重新加入默认 DDS 发现组。辅助 socket 不绑定端口、不订阅图像，不替换 reader、不重启容器；录制和回放期间也可维护，失败限频记录并重试。仅针对 Linux 默认 Fast DDS UDPv4 多播发现，不承诺自定义发现组或变更 DDS locator 地址的恢复。
