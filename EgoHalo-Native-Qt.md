@@ -39,3 +39,13 @@
 108 项回归通过；独立 ROS 域真实验证桥接上线、离线停止和重新上线恢复。部署后约 90 秒实际 Qt 显示 A/B 为 29.86/29.92 FPS，输入中位 30.0、最低 29.5 FPS；观察窗口最大 sink 帧间隔 87.4/90.9 ms，超过 100 ms 的间隔为零。解码 P95 5.6/6.4 ms。诊断缓存中窗口开始前的启动帧另计。以上是显示入口与接收指标，光学端到端验收仍待进行。
 
 恢复默认 `./native_dashboard/run.sh`，逐帧诊断关闭，保留唯一服务栈。用户已确认 Ego 暂时拔下；实物重新接入后的六路复核按用户安排后续进行。
+
+## 2026-10-10 · 本机 Qt 优化版
+
+优化前已推送“稳定版本地 Qt”标签 [`native-qt-stable-2026-10-10`](https://github.com/NUSNiuMu/insight-capture-dashboard/tree/native-qt-stable-2026-10-10)，固定于 `723ed28`；优化提交 [`53c03bd`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/53c03bd) 已安装到日常启动路径。入口仍为 `./native_dashboard/run.sh`，仅一个 Qt 窗口、一套后端。
+
+本机经 `/ws/native` 直接消费原始 Insight3 灰度图与 Ego H.264；远程继续 WebRTC。录制先入队，不新增 DDS 图像订阅。任务统计异步/缓存、轨迹按变化和可见性更新、夹爪缓存节点，离线设备停止媒体连接。保留显示轨迹最多 4096 点，超限抽稀保留起止点；完整录制不抽稀。
+
+116 项回归、Qt 几何/模型专项、六路保存样本实窗与回放操作、模拟离线恢复通过。真实 Insight3 两路 90 秒输出 29.99/30.00 FPS，本机预览收到帧至 sink 入口 P95 8.92/8.33 ms、无大于 100 ms 帧间隔；姿态约 30 Hz、最大间隔 53.95 ms。Qt 旧 WebRTC 对照通过；无头 Chromium 缺 H.264，网页仅验证 JPEG/API/WS 共存。上述指标不含设备处理、USB/DDS 接收前、屏幕扫描，不能当作光学端到端延迟。
+
+Ego 仍暂时拔下，真实六路重连性能、运动统一定位及长期完整录制待后续。详见 [性能与诊断说明](https://github.com/NUSNiuMu/insight-capture-dashboard/blob/feat/egohalo-native/docs/NATIVE_PERFORMANCE.md)。

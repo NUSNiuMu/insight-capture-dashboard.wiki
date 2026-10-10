@@ -4,6 +4,17 @@
 
 ---
 
+## 2026-10-10 · 本机 Qt 直接预览与姿态更新优化
+
+**提交**：[`53c03bd`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/53c03bd)（`feat/egohalo-native`）。优化前稳定基线仍为 [`native-qt-stable-2026-10-10`](https://github.com/NUSNiuMu/insight-capture-dashboard/tree/native-qt-stable-2026-10-10)。
+
+- 本机 Qt 复用现有 ROS reader，经 loopback 直接消费 Insight3 原始图像和 Ego 原始 H.264；省掉本机编码/WebRTC 中转，网页与远程 Qt 保留旧链路。默认入口仍为 `./native_dashboard/run.sh`，`INSIGHT_NATIVE_TRANSPORT=webrtc` 可作对照。
+- 任务/录制状态读盘移到线程并缓存统计；隐藏或不变轨迹跳过几何更新，夹爪节点缓存，保留显示轨迹最多 4096 点、完整录制不抽稀。离线视频释放连接、恢复后自动重连。
+- 116 项 Python 回归与 Qt C++ 检查通过；保存的 Ego H.264 六路隔离实窗、三模型、回放暂停/跳转/继续/返回实时、离线连接恢复通过。
+- 真实 Insight3 A/B 90.10 秒输出 29.99/30.00 FPS，主机预览队列接收到 sink 入口 P95 8.92/8.33 ms，最大帧间隔 51.18/43.61 ms；不是曝光到屏幕扫描延迟。姿态推送约 30 Hz、最长间隔 53.95 ms；任务/录制状态抽样最大 10.37/12.40 ms。
+- 实机 Qt 旧 WebRTC 显示对照通过；开发 Chromium 不支持 H.264，网页检查显式禁用 RTC，验证 JPEG/API/WS 与 Qt 共存，无页面异常，未声称网页 H.264 呈现验收。默认客户端与唯一服务栈已部署，逐帧诊断关闭。
+- Ego 实物重连、运动统一定位、长期六路录制、光学端到端验收仍待安排。详见 [性能记录](https://github.com/NUSNiuMu/insight-capture-dashboard/blob/feat/egohalo-native/docs/NATIVE_PERFORMANCE.md)；数据、二进制与脚本归档在 `~/workspaces/insight_capture_tests/native_optimization_20261010/`。
+
 ## 2026-10-10 · 稳定版本地 Qt 基线
 
 - 标记并推送 [`native-qt-stable-2026-10-10`](https://github.com/NUSNiuMu/insight-capture-dashboard/tree/native-qt-stable-2026-10-10)，对应提交 `723ed28`，名称为“稳定版本地 Qt”。后续性能优化在当前分支继续，标签保持不变。
