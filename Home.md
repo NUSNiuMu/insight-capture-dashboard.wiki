@@ -17,6 +17,8 @@
 
 ## 功能专题
 
+- [EgoHalo 与 Native Qt](EgoHalo-Native-Qt) — 候选配置、四宫格与链路性能实测、部署和待验收边界
+
 - [Insight9 建图与回环检测](Insight9-建图回环检测) — 稀疏地图、历史地标 PnP、
   SE(3) 位姿图和历史地图重融合
 - [Insight3 自适应重定位](Insight3-自适应重定位) — 双路 2 Hz 重定位、大漂移直跳、
@@ -30,7 +32,7 @@
 
 旧的独立 AprilTag 在线对齐流程、MediaPipe hand pose、Qt 双窗口和 A/B 分屏 kiosk
 均已移除；当前 cube marker 是 Insight3 localizer 内的相对观测源，不是旧对齐服务。
-当前本机显示是单个 Firefox kiosk；离线 Hand pose 只使用 WiLoR。
+当前本机候选分支使用单个 Native Qt 窗口，见 EgoHalo 专题；离线 Hand pose 只使用 WiLoR。
 
 ## 变更日志
 
