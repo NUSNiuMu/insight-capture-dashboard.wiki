@@ -4,6 +4,13 @@
 
 ---
 
+## 2026-10-10 · 稳定版本地 Qt 基线
+
+- 标记并推送 [`native-qt-stable-2026-10-10`](https://github.com/NUSNiuMu/insight-capture-dashboard/tree/native-qt-stable-2026-10-10)，对应提交 `723ed28`，名称为“稳定版本地 Qt”。后续性能优化在当前分支继续，标签保持不变。
+- 基线验证：108 项回归通过；Ego 离线时 Insight3 A/B 约 90 秒实际输出 29.86/29.92 FPS，窗口内没有超过 100 ms 的 sink 帧间隔。
+- 本机另存二进制、配置和 SHA-256 于 `~/workspaces/insight_capture_tests/native_optimization_20261010/stable/`。源码标签不包含未跟踪的现场配置和编译产物。
+- 稳定标记限定于已验证行为；Ego 实物重连、运动统一定位和长期六路录制仍待验收。
+
 ## 2026-10-10 · 修复 Ego 拔掉后两台 Insight3 断续
 
 **提交**：[`723ed28`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/723ed28)（`feat/egohalo-native`）。
