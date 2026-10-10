@@ -4,6 +4,14 @@
 
 ---
 
+## 2026-10-10 · 修复 Ego 拔掉后两台 Insight3 断续
+
+**提交**：[`723ed28`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/723ed28)（`feat/egohalo-native`）。
+
+- 抓包定位失效 Ego USB 地址仍被 DDS 通告，Insight3 反复 ARP 查询后出现约 2 秒发送间断；本地域排除 Ego 专用地址，跨域桥接在源地址消失时退出、重新出现时重建。
+- 输入/处理 FPS 以墙钟窗口统计，停顿进入分母，避免间断流仍标称 30 FPS。
+- 108 项回归与独立 ROS 桥接断开/恢复检查通过；现场约 90 秒 Qt 实测 A/B 29.86/29.92 FPS，观察窗口内无超过 100 ms 的 sink 帧间隔。默认 Qt 和唯一后端已恢复，Ego 实物重连复核待后续。
+
 ## 2026-10-10 · EgoHalo Native 接入与单配置低延迟预览
 
 **提交**：[`b97431b`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/b97431b)、[`90e1e82`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/90e1e82)（`feat/egohalo-native`）。
