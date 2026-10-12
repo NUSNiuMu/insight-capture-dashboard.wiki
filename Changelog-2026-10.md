@@ -4,6 +4,16 @@
 
 ---
 
+## 2026-10-12 · Insight3 静止约束、运动解除与计算预算
+
+**提交**：[`50e7ef0`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/50e7ef0)（`feat/egohalo-native`）。
+
+- 长采样区分了原始 VIO 缓慢漂移与地图修正变化；显示平滑不能消除定位层的误差。已定位的 Insight3 只有图像固定参考、原生 STATIC 状态、VIO 小运动和最近已收敛地图确认同时成立，才保持进入时世界位姿；没有写死间距，原始 VIO/图像录制保留，Ego 不约束。
+- 检测运动、输入失效、时间戳间断/复位即解除，重新进入要求新的地图确认；开启权威 Cube Marker 修正的相机禁用，另有 CLI 对照开关。静止时继续检查图像证据并跳过重复 SuperGlue/PnP，Qt 黄色“静止约束”明确区分当前地图匹配。
+- 61 项 Python 功能/回归、实际 ROS 消息回调中的运动解除与时间轴复位、Qt C++ 状态/模型检查通过。两分钟全静止采样 A/B 均 120/120 active、无解除，估计间距约 10.259 cm 保持不变；同期 60 秒 GPU/CPU 中位约 68%/83%，不同时间旧基线不是严格性能对照或光学时延验收。
+- 180 秒现场两台实际移动：原始与统一位姿均更新，两台约束解除后重新进入，未新增大幅重定位；最后 60 秒间距范围约 56.063–56.264 cm（约 2 mm 变化），仍有保守解除。不同重启首次匹配曾得到约 11.18 cm，静止稳定不能代替首次匹配精度，实物测距与长期运动定位仍待验收。
+- 最终定位服务与默认唯一 Qt 已部署，六路视频和三模型实际加载，持续诊断关闭。完整脚本/数据/构建/截图存于 `~/workspaces/insight_capture_tests/static_localization_20261012/`；[定位说明](https://github.com/NUSNiuMu/insight-capture-dashboard/blob/feat/egohalo-native/docs/EGOHALO_MAPPING.md)、[性能记录](https://github.com/NUSNiuMu/insight-capture-dashboard/blob/feat/egohalo-native/docs/NATIVE_PERFORMANCE.md)。稳定 Qt 标签保持不变。
+
 ## 2026-10-12 · Native Qt 原生侧边栏与九个功能页面
 
 **提交**：[`f1c0fa5`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/f1c0fa5)（`feat/egohalo-native`）。

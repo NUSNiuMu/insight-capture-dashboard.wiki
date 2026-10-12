@@ -90,3 +90,14 @@
 116 项回归、Qt 几何/模型专项、六路保存样本实窗与回放操作、模拟离线恢复通过。真实 Insight3 两路 90 秒输出 29.99/30.00 FPS，本机预览收到帧至 sink 入口 P95 8.92/8.33 ms、无大于 100 ms 帧间隔；姿态约 30 Hz、最大间隔 53.95 ms。Qt 旧 WebRTC 对照通过；无头 Chromium 缺 H.264，网页仅验证 JPEG/API/WS 共存。上述指标不含设备处理、USB/DDS 接收前、屏幕扫描，不能当作光学端到端延迟。
 
 Ego 仍暂时拔下，真实六路重连性能、运动统一定位及长期完整录制待后续。详见 [性能与诊断说明](https://github.com/NUSNiuMu/insight-capture-dashboard/blob/feat/egohalo-native/docs/NATIVE_PERFORMANCE.md)。
+
+
+## 2026-10-12 · Insight3 静止约束、运动解除与计算预算
+
+**提交**：[`50e7ef0`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/50e7ef0)（`feat/egohalo-native`）。
+
+- 长采样区分了原始 VIO 缓慢漂移与地图修正变化；显示平滑不能消除定位层的误差。已定位的 Insight3 只有图像固定参考、原生 STATIC 状态、VIO 小运动和最近已收敛地图确认同时成立，才保持进入时世界位姿；没有写死间距，原始 VIO/图像录制保留，Ego 不约束。
+- 检测运动、输入失效、时间戳间断/复位即解除，重新进入要求新的地图确认；开启权威 Cube Marker 修正的相机禁用，另有 CLI 对照开关。静止时继续检查图像证据并跳过重复 SuperGlue/PnP，Qt 黄色“静止约束”明确区分当前地图匹配。
+- 61 项 Python 功能/回归、实际 ROS 消息回调中的运动解除与时间轴复位、Qt C++ 状态/模型检查通过。两分钟全静止采样 A/B 均 120/120 active、无解除，估计间距约 10.259 cm 保持不变；同期 60 秒 GPU/CPU 中位约 68%/83%，不同时间旧基线不是严格性能对照或光学时延验收。
+- 180 秒现场两台实际移动：原始与统一位姿均更新，两台约束解除后重新进入，未新增大幅重定位；最后 60 秒间距范围约 56.063–56.264 cm（约 2 mm 变化），仍有保守解除。不同重启首次匹配曾得到约 11.18 cm，静止稳定不能代替首次匹配精度，实物测距与长期运动定位仍待验收。
+- 最终定位服务与默认唯一 Qt 已部署，六路视频和三模型实际加载，持续诊断关闭。完整脚本/数据/构建/截图存于 `~/workspaces/insight_capture_tests/static_localization_20261012/`；[定位说明](https://github.com/NUSNiuMu/insight-capture-dashboard/blob/feat/egohalo-native/docs/EGOHALO_MAPPING.md)、[性能记录](https://github.com/NUSNiuMu/insight-capture-dashboard/blob/feat/egohalo-native/docs/NATIVE_PERFORMANCE.md)。稳定 Qt 标签保持不变。
