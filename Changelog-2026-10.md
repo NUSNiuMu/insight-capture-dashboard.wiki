@@ -4,6 +4,18 @@
 
 ---
 
+## 2026-10-12 · 现有设备 Native Qt 断外网保障
+
+**提交**：[`aaa765f`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/aaa765f)（`feat/egohalo-native`）。用户确认范围为现有设备断外网，保留本机后端和相机连接。
+
+- 字体/控件嵌入可执行文件，模型通过本机 `/asset` 获取，本机直通视频无需公网信令。正常启动复用本地二进制与运行库，运行库未解包时从本地 tar 恢复。
+- 正常编译改为复用本地 Qt 构建镜像，`--network none --pull=never`；镜像缺失立即提示，不自动联网拉取或 apt。联网准备单独通过 `build.sh --prepare-builder` 明确执行，当前设备镜像已存在。
+- 真实无网络编译/运行库导出通过；私有用户网络命名空间仅有 lo、无 IPv4 默认路由，Qt 从本地 tar 启动并清空模型缓存，首次加载两种 GLB、三模型。九页实际控件/API 回归全部通过，Qt 日志为空；缺失镜像路径仅 image inspect、没有 build/run/pull。
+- 测试复用当前主机依赖和 GStreamer 注册缓存，不是新设备离线安装验收；业务操作使用模拟后端，不代表推理/优化质量重新验收。当前 WiLoR 本地权重齐全，语音服务未运行，其不可用与公网无关。
+- 构建、路由、请求、冷模型、截图与复测脚本归档于 `~/workspaces/insight_capture_tests/native_offline_20261012/`。采集服务、设备 profile 和驻留 Qt 保持运行；临时 worktree 合回并清理。
+
+[Native Qt 离线使用](Qt-离线使用) · [源码说明](https://github.com/NUSNiuMu/insight-capture-dashboard/blob/feat/egohalo-native/native_dashboard/OFFLINE.md)
+
 ## 2026-10-12 · Native Qt 网页主题与页面切换优化
 
 **提交**：[`0fe721d`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/0fe721d)（界面）、[`f000071`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/f000071)（切页），均已合回 `feat/egohalo-native`。
