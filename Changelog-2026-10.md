@@ -4,6 +4,15 @@
 
 ---
 
+## 2026-10-12 · 收紧视频列并扩大 Native 3D 视图
+
+**提交**：[`80c5553`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/80c5553)（`feat/egohalo-native`）。
+
+- 固定 2∶1 分栏造成竖屏视频两侧留白。现按源图像比例和可用高度计算视频列宽度，取消左右视频内边距，完整等比例显示，把多余宽度交给 3D。
+- 真实 2560×1440 全屏：视频区约 1245 px、3D 1274 px；六路的水平空余均小于 1 px，仅有布局取整。窗口缩放后视频区约 685 px、3D 875 px，六路继续渲染、三个模型加载成功，无 QML 绑定循环或递归布局错误。
+- 隔离目录 Qt 构建通过，日常 `.native-build/insight-native` 已更新，默认 `./native_dashboard/run.sh` 保留唯一窗口并关闭诊断；采集和建图服务未重启。网页构建通过，dist 无变化。缺少视频尺寸的回放保留原分栏宽度。
+- 截图、窗口诊断和更新前二进制归档于 `~/workspaces/insight_capture_tests/native_layout_20261012/`。
+
 ## 2026-10-12 · Ego 四路建图、Insight3 匹配与模型坐标修复
 
 **提交**：[`7235d43`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/7235d43)（`feat/egohalo-native`）。[完整说明](https://github.com/NUSNiuMu/insight-capture-dashboard/blob/feat/egohalo-native/docs/EGOHALO_MAPPING.md)。
