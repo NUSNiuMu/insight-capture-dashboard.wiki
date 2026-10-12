@@ -2,6 +2,18 @@
 
 当前候选分支为 [`feat/egohalo-native`](https://github.com/NUSNiuMu/insight-capture-dashboard/tree/feat/egohalo-native)，不是已合并的客户发布。完整说明见 [EGOHALO_NATIVE.md](https://github.com/NUSNiuMu/insight-capture-dashboard/blob/feat/egohalo-native/docs/EGOHALO_NATIVE.md)。
 
+## 2026-10-12 · 六路建图竞争优化与定位确认修复
+
+**提交**：[`3e7f139`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/3e7f139)、[`6cc38d8`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/6cc38d8)（`feat/egohalo-native`）。
+
+- 两个 Insight3 接近重叠时，独立全局位姿中心间距约 1.7 cm，原始 VIO 14 秒仅毫米级变化；A 记录 28 次大幅重定位、B 为 0。当前地图仅 8 个确认点，不能套用此前 827 点验收结果。证据指向 A 地图修正不稳定，没有用模型偏移掩盖问题。
+- 候选默认两两不超过 5 cm/3°，5 次中至少 3 次支持且含当前观测；重复替代解阻止确认，修正保留完整同一候选 SE(3)。PnP 门限不降低。几何通过但修正不一致时显示定位确认中，无新地图观测时显示 VIO 外推；后端连接和设备离线分别显示。
+- 去畸变限制 OpenCV 内部并行、解码后先选帧再转换，并用 typed byte array 避免 ROS 逐字节校验。四路争抢时消息构造约 200–263 ms → 1.7–2.9 ms；真实 ROS CDR 和像素完全一致。14 秒各双目输出 70 帧、四路队列/参考重置均为 0，恢复发布 5 Hz。新增每秒 rig 管线计数。
+- SuperPoint 使用最多 8 项图像内容缓存，变化像素/阈值重新计算，不缓存地图 XYZ 或定位修正；真实 TensorRT 重复请求输出一致。Qt 只在展示状态变化时通知，静态原始指标变化不会触发整组重绘。
+- 51 项相关 Python 检查、Qt 真 HTTP/状态/轨迹/模型检查、60 个 AU 的硬件选帧像素对照及六路真实窗口通过。最终 60 秒 Ego sink 29.84–30.02 FPS，Insight3 A/B 28.77/28.41 FPS，A/B 大幅重定位均为 0；不是曝光到屏幕延迟。CPU/GPU 中位仍约 83%/93%，不声称整机负载已显著下降。
+- Ego 地图保留；新版 Qt、去畸变及 TensorRT worker 已部署，最终一个默认 Qt 窗口、逐帧诊断关闭。后测相机中心间距约 19.3 cm，期间 A 实物视角也变动，尚未与实物测距对照，定位精度和长期漂移仍待验收。稳定标签保持不变。
+- [完整性能记录](https://github.com/NUSNiuMu/insight-capture-dashboard/blob/feat/egohalo-native/docs/NATIVE_PERFORMANCE.md)、[定位修正说明](https://github.com/NUSNiuMu/insight-capture-dashboard/blob/feat/egohalo-native/docs/EGOHALO_MAPPING.md)；证据归档于 `~/workspaces/insight_capture_tests/native_perf_20261012/`。
+
 ## 2026-10-12 · 收紧视频列并扩大 Native 3D 视图
 
 **提交**：[`80c5553`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/80c5553)（`feat/egohalo-native`）。
