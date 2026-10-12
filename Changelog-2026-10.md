@@ -4,6 +4,16 @@
 
 ---
 
+## 2026-10-12 · 静止模型抖动的显示端平滑
+
+**提交**：[`8be259e`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/8be259e)（`feat/egohalo-native`）。
+
+- 用户确认当前两个 Insight3 间距大致正确，随后放大视图发现静止抖动。20 秒采样原始 VIO/统一位姿存在亚毫米逐帧噪声，期间没有新增大幅重定位；A 另有约 6.5 mm 的缓慢地图修正，不能全部视为细碎噪声。
+- 只给实时模型显示添加位置与四元数自适应低通，低速 3 Hz、运动时提高截止频率，最多 30 Hz；没有固定死区、额外帧队列或渲染循环。超过 2 cm/5° 的瞬时跳变、输入间断、generation 变化和恢复显示直接采用新位姿，回放绕过过滤。原始位姿、轨迹、定位和录制不改。
+- 同一真实输入回放：A/B/头部逐帧位置 P95 0.340/0.260/0.295 mm → 0.170/0.134/0.159 mm，角度 P95 约减少一半。模拟 20 cm/s、90°/s 最大残差 2.24 mm/0.39°，通过符号反转、断点、回放及 Qt 源/显示分离检查，不作为光学时延或定位精度改善。
+- 新版实窗六路视频、三模型加载成功；某次显示间距 8.090 cm，原始输入 8.092 cm。诊断同时提供显示/源位姿；缓慢漂移仍会显示，不能靠平滑证明定位可靠。
+- 已构建、部署默认唯一 Qt，关闭诊断；后端和地图未重启。[完整记录](https://github.com/NUSNiuMu/insight-capture-dashboard/blob/feat/egohalo-native/docs/NATIVE_PERFORMANCE.md)，采样、测试、诊断及旧二进制在 `~/workspaces/insight_capture_tests/native_jitter_20261012/`。
+
 ## 2026-10-12 · 六路建图竞争优化与定位确认修复
 
 **提交**：[`3e7f139`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/3e7f139)、[`6cc38d8`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/6cc38d8)（`feat/egohalo-native`）。
