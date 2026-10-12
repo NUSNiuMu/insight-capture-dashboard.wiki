@@ -4,6 +4,16 @@
 
 ---
 
+## 2026-10-12 · Native Qt 原生侧边栏与九个功能页面
+
+**提交**：[`f1c0fa5`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/f1c0fa5)（`feat/egohalo-native`）。
+
+- 从当前分支建立独立 worktree，完成后合回原分支并删除临时分支与 worktree。侧边栏分组、编号与网页相同，九个入口均使用原生 Qt/QML；复用现有 API，没有嵌入网页。
+- 接入任务创建/编辑、录制库与确认删除、UMI/LeRobot 导出、完整性/轨迹评分、WiLoR 骨架播放、优化及轨迹比较、话题/目录录制、相机功能与语音设置。空间页保留 NVIDIA 原生视频及 Qt Quick 3D。
+- 切页释放本客户端实时预览，MP4 保持时间位置并暂停；后端录制与作业继续。固定状态栏避免轮询造成页面跳动，手部绘图范围仅在结果加载时计算；录制期间禁用任务与重操作。
+- 独立模拟 API + Xvfb 实际点击验证九页加载、任务错误恢复、参数契约、处理进度/结果、录制跨页保护、设置以及删除取消/确认，Qt 日志无错误。启动脚本另验首次构建、复用与源码更新自动构建。
+- 真实后端与驻留 Qt 未重启，保留主 checkout 同时出现的定位/显示修改；构建产物和截图、请求记录存于 `~/workspaces/insight_capture_tests/native_sidebar_20261012/`。`./native_dashboard/run.sh` 检测源码更新后自动重新构建。模拟验收不代表设备录制、WiLoR 推理、导出文件或重建质量已经验收。
+
 ## 2026-10-12 · 静止模型抖动的显示端平滑
 
 **提交**：[`8be259e`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/8be259e)（`feat/egohalo-native`）。
