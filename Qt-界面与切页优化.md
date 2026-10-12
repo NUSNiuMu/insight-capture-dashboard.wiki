@@ -45,3 +45,10 @@ Qt 帧交换表示页面绘制提交，sink 计数表示新视频输出，均不
 使用 `--diagnostics <path>` 可读取 `page_frames`、`navigation`、`workspace_requests` 和视频的 `generation`、`resume_to_render_ms`、`hidden_output_drops`、`hidden_raw_skips`。验证脚本、请求、诊断、截图和可执行文件保存于 `~/workspaces/insight_capture_tests/native_ui_20261012/`，不进入主仓库。
 
 源码：[native_dashboard](https://github.com/NUSNiuMu/insight-capture-dashboard/tree/feat/egohalo-native/native_dashboard)。
+
+
+## 完整性与录制结果（2026-10-12）
+
+完整性报告按网页版展示结论、失败话题与紧凑话题表格；评分卡片只展示质量指标，录制页只展示操作相关状态。静态/事件话题不按普通帧率误报；无结果时不产生空报告；评分与录制库结果隔离。录制合并保存期间禁止开始录制和切换目录。
+
+30 组 QML 页面/尺寸/异常检查与完整 Native HTTP/WS 流程通过，现场评分和录制页已读取验证，六路视频恢复后关闭持续诊断。代码、构建与当前窗口均更新，采集后台未重启。提交 [`e9733db`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/e9733db)，详细验证见 [10 月变更记录](Changelog-2026-10)。
