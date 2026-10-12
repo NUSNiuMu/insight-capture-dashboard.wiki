@@ -2,6 +2,16 @@
 
 当前候选分支为 [`feat/egohalo-native`](https://github.com/NUSNiuMu/insight-capture-dashboard/tree/feat/egohalo-native)，不是已合并的客户发布。完整说明见 [EGOHALO_NATIVE.md](https://github.com/NUSNiuMu/insight-capture-dashboard/blob/feat/egohalo-native/docs/EGOHALO_NATIVE.md)。
 
+## 2026-10-12 · Ego 四路建图、Insight3 匹配与模型坐标修复
+
+**提交**：[`7235d43`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/7235d43)（`feat/egohalo-native`）。[完整说明](https://github.com/NUSNiuMu/insight-capture-dashboard/blob/feat/egohalo-native/docs/EGOHALO_MAPPING.md)。
+
+- Ego 四路只各解码一次，形成前置、左重叠、右重叠三组独立去畸变双目；四个物理相机都提供定位参考，地图与 BA 使用各组内外参及投影矩阵。标定版本不一致停止新观测，完整新标定使旧地图、参考和修正失效。
+- Insight3 独立探索参考视角并保持成功视角积累一致性；在匹配前过滤低置信度对应，地图成熟后继续图像参考帧匹配，失败再走全局描述子。保留原 PnP、覆盖和 3/5 多帧门限，区分真正地图匹配与仅 VIO 外推。
+- 用户完成现场运动后生成确认地图，最后观察为 827 点。Qt 原先仍显示三套独立原始 VIO，已接入统一地图位姿；用户确认 B 相对头部位置正确。没有用模型偏移补偿坐标错误，也没有修改设备固件。
+- 127 项回归及 5 组 ROS/配置启动检查通过。最终 30 秒状态采样按源图像时间戳去重：A 29/29、B 30/30 通过；内点 13–16 / 16–20，重投影误差 0.617–1.368 / 1.112–1.942 px。独立 6 秒三路全局位姿各收到 180 条消息，同一地图坐标。
+- 日常默认 Qt 保留，一套服务栈运行。`native-qt-stable-2026-10-10` 标签未变。测试、标定、真实匹配输入、配置备份和截图归档于 `~/workspaces/insight_capture_tests/egohalo_mapping_20261012/`。绝对精度、模型安装外参测量、完整运动范围和长期漂移仍待专门验收。
+
 ## 做了什么、为什么
 
 - 新增 `jetson-nx-egohalo` profile，Insight3 A/B 加 EgoHalo；运行时只保留一套后端、建图定位服务和一个 Native Qt 窗口，入口仍为 `./native_dashboard/run.sh`。旧 Insight9 profile 仅作可选模板，不同时启动。
@@ -18,7 +28,7 @@
 
 上述时延不含相机曝光、设备内部编码、主机订阅前的 USB 传输和显示屏扫描；尚未完成光学源到屏幕延迟验收。
 
-## 当前部署与待验收
+## 2026-10-10 部署记录与当时待验收
 
 2026-10-10 日常目录已切至上述分支和 `jetson-nx-egohalo`，Native 二进制已更新；临时验证容器停止。现场当前预览使用原始 VIO，不能据三个模型可见声称坐标系已经对齐；模板使用统一定位输出，待现场运动建图和精度验收后启用。
 
