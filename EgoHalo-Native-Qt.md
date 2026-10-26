@@ -2,6 +2,15 @@
 
 当前候选分支为 [`feat/egohalo-native`](https://github.com/NUSNiuMu/insight-capture-dashboard/tree/feat/egohalo-native)，不是已合并的客户发布。完整说明见 [EGOHALO_NATIVE.md](https://github.com/NUSNiuMu/insight-capture-dashboard/blob/feat/egohalo-native/docs/EGOHALO_NATIVE.md)。
 
+## 2026-10-26 · Qt 录制前置条件与起录反馈
+
+**提交**：[`62f909a`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/62f909a)（`feat/egohalo-native`）。
+
+- 现场“开始录制没有反应”的直接原因是没有激活采集任务；任务框显示名称不等于已进入任务。设备、校时检查当时均通过，后端以 409 拒绝起录，原界面仅在底部小字显示原因。
+- 空间页与 Recorder 均在任务未激活时显示“先进入任务”，页面顶部明确说明；Recorder 增加任务选择和进入入口。点击起录立即显示等待状态并防止重复提交；拒绝后恢复按钮，并优先展示后端中文具体原因，而不是英文概括。任务进入成功立即更新客户端状态。
+- 独立 Xvfb/模拟 HTTP 验证 8 个交互流程：无任务拦截、进入任务解锁、即时起录反馈、校时拒绝及恢复、成功启停、Recorder 任务入口与错误反馈。Qt 日志无错误，未启动现场录制。
+- 已构建并部署默认 Qt，采集后端及现场任务保持运行。用户随后进入的任务未被结束。说明见 [双端录制操作](https://github.com/NUSNiuMu/insight-capture-dashboard/blob/feat/egohalo-native/docs/EGOHALO_DISTRIBUTED_RECORDING.md)；证据在 `~/workspaces/insight_capture_tests/recording_feedback_20261026/`。
+
 ## 2026-10-26 · Ego TF 卡与 Jetson 腕部双端同步录制
 
 **提交**：[`2064ae9`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/2064ae9)（`feat/egohalo-native`）。
