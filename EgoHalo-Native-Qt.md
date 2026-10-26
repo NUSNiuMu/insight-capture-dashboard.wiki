@@ -2,6 +2,16 @@
 
 当前候选分支为 [`feat/egohalo-native`](https://github.com/NUSNiuMu/insight-capture-dashboard/tree/feat/egohalo-native)，不是已合并的客户发布。完整说明见 [EGOHALO_NATIVE.md](https://github.com/NUSNiuMu/insight-capture-dashboard/blob/feat/egohalo-native/docs/EGOHALO_NATIVE.md)。
 
+## 2026-10-26 · EgoHalo 默认只用前置双目建图和定位参考
+
+**提交**：[`2656cec`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/2656cec)（`feat/egohalo-native`）。
+
+- 用户反馈当前难以定位，按要求将 `jetson-nx-egohalo` 的 `mapping.stereo_views` 收敛为 `front`。去畸变仅解码前置左右两路，Insight3 仅订阅前置左右目参考；原始四路头环预览、录制和原几何/多帧确认门限保留。多视角实现仍可通过配置恢复。
+- 旧 live config 和地图点 CDR 快照已备份；确认没有录制后，同步更新 live config，只重启去畸变、建图、重定位三个服务。Dashboard、跨域桥接和 TensorRT 引擎保持运行，不需要重新构建镜像或 Qt。
+- 11 项几何、标定身份和定位回归检查通过。30 秒真实 ROS 验证：仅两路前置解码源、一个 `front` 建图视角，四个侧面校正图像话题发布者均为 0；两路前置校正各 144–145 帧，六路原始视频各 902–904 帧，三路原始 VIO 各 2967–2998 条，头部统一位姿 901 条。
+- 当前场景前置双目三角化为 0、确认地图点为 0，A/B 尚未定位；这次验证证明配置和数据路径切换生效，不作为定位改善或精度验收。需要现场观察共同纹理场景并运动重新建图。备份、真实数据计数及状态记录位于 `~/workspaces/insight_capture_tests/egohalo_front_20261026/`。
+
+
 ## 2026-10-12 · 静止模型抖动的显示端平滑
 
 **提交**：[`8be259e`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/8be259e)（`feat/egohalo-native`）。
