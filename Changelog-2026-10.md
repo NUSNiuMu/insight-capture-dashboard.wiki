@@ -4,6 +4,16 @@
 
 ---
 
+## 2026-10-26 · Ego TF 卡与 Jetson 腕部双端同步录制
+
+**提交**：[`2064ae9`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/2064ae9)（`feat/egohalo-native`）。
+
+- Qt 起停统一协调：Ego 将四路 H.264、IMU、VIO 和标定保存到自身 TF 卡，Jetson 保存腕部与统一定位数据。每条共用 session_id；两端保存确认后按版本锁和分片 SHA-256 取回，使用原始采集时间合并为标准 MCAP。原件不自动删除，内部参与者包不作为完整录制列入录制库。
+- 起录前、确认后、每 5 秒及停止时测量三台设备 NTP；使用内核收包时间，单台和设备间偏差界限均设 10 ms 内部门槛。保留每轮四时间戳、偏差、RTT 和异常；它不等于相机硬件曝光同步。Qt 展示两端保存、时间检查和质量状态，支持失败后重试，断线和重启仅恢复原命令停止确认，不新起一条。
+- 24 项功能检查通过；实际 Qt 启停得到 32.4805 秒共同可解码区间、26 话题及 66,698 条合并消息。全部 CDR 哈希与原件一致，Header 索引保持原始采集时间，TF 卡原件与副本 SHA-256 一致。8 轮 NTP 最大设备间界限 3.7401 ms，Ego 本机 13,044 条 IMU 连续，四路 H.264 编码参考序列缺口为零。Qt 同步六路和三个模型回放至约 32.47 秒结尾。
+- 前置左路仍有 3 个采集时间戳缺口，估计 0.307%；回放报告 3 个重复选帧、最大选帧偏差 33.272 ms，已标为质量可疑。原始腕部 A/B 帧相位最大约 14.026/7.178 ms，不能当成 NTP 时钟误差。此功能不补齐分辨率、独立 2D 手点、六路 LeRobot 导出及其他规范要求，也不作为长期无丢帧验收。
+- 已构建 Qt 并部署唯一后端与默认 Qt。保留原有 NVMe 回退提示，既有叠杯 69 条记录未变。操作、文件位置与恢复见 [双端录制说明](https://github.com/NUSNiuMu/insight-capture-dashboard/blob/feat/egohalo-native/docs/EGOHALO_DISTRIBUTED_RECORDING.md)；本机证据位于 `~/workspaces/insight_capture_tests/distributed_recording_20261026/`。
+
 ## 2026-10-26 · EgoHalo 默认只用前置双目建图和定位参考
 
 **提交**：[`2656cec`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/2656cec)（`feat/egohalo-native`）。
