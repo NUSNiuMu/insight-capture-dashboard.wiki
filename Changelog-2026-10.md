@@ -4,6 +4,14 @@
 
 ---
 
+## 2026-10-27 · Insight9 标定板精度评估与实时外参导出
+
+**提交**：[`b5a5167`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/b5a5167)（`feat/egohalo-native`）。
+
+- 新增独立离线 ChArUco 轨迹评估：制板、读包检查、一次起始 SE(3) 对齐、位置/角度误差、1 s RPE、有效率与报告；参考 TUM/UZH/OpenCV，明确板参照与独立动捕的区别，验收阈值由项目单独设定。
+- 实时可靠持久订阅 `/tf_static`，读到并导出当前头部 RGB 相对双目中心外参：平移约 `[-0.058, 0.021, -1.171] mm`、旋转角约 0.305°。保存原始 TF、相机 R 和配置指纹，避免把旧包没保存 TF 误认为设备没有外参。
+- 10 组合成 MCAP/配置评估及几何检查通过，15 mm/s 注入漂移恢复 14.99 mm 的 1 s RPE；实际旧包读入成功并因无板/时段不足判 INVALID。生成 A3 PDF 与中文采集规范；无新现场录制、地图重置或服务重启。见 [标定板精度测试](Insight9-标定板精度测试)。
+
 ## 2026-10-27 · 手机停止保护与重复逻辑精简
 
 **提交**：[`b14c6cb`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/b14c6cb)（`feat/egohalo-native`）。
