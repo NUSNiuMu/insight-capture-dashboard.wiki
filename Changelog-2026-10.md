@@ -4,6 +4,16 @@
 
 ---
 
+## 2026-10-27 · EgoHalo 建图专用通道与几何诊断（未部署）
+
+**提交**：[`7f685d0`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/7f685d0)，独立分支 [`perf/egohalo-mapping-pipeline`](https://github.com/NUSNiuMu/insight-capture-dashboard/tree/perf/egohalo-mapping-pipeline)，没有合入现场展示分支。
+
+- 去畸变服务在源 ROS domain 直接接收前置双目和 VIO，完整解码后通过有界 IPC 发送整对校正图像与独立位姿；输出域保留原接口，专用 VIO 改为 `/egohalo/mapping/vio_100hz`。通用 relay 的原始预览/录制不改，积压整对丢弃并报告计数。
+- 三角化逐级计数，乱序图像不写入递增时间戳位姿图；Insight3 仅在点数/覆盖不足时复用推理作 0.5→0.4 重试，几何和多帧确认不降低。Ego 新增 2 Hz 历史地图观测，无新关键帧时仍可修正 VIO，使用三帧确认、15 cm/5° 修正上限和 1.5 秒观测过期；旧 profile 默认关闭。
+- 72 项回归与新检查通过。`--network none`、独立 domain、软件解码和 CPU 限速验证收到 15 对同时间戳图像、367 条 VIO，故意漏一个左目 P 帧后在 IDR 恢复。真实 mapper worker 验证无新增关键帧时三次观测确认、旧帧拒绝和复位清空，四种 profile 可构造。推理使用确定性替身，不代表实机吞吐或 SuperGlue 精度通过。
+- 真实录制源时间差 0.072834 ms 的图像对，在 90° 下 288 对 SIFT 对应仅 14 对通过三角化；232 对经独立基础矩阵复核后，校正纵向残差中位数仍 10.457 px。80° 也没有解决问题，保留原 90° 与原几何门限。需核对标定、图像坐标和编码帧/header 对应，不能由单个自然场景自动写回设备外参。
+- 用户要求不影响展示：只在隔离工作树开发，当前 `jetson-nx`、Native PID 10548、后端/建图/定位 PID 和 1,792 点地图保持；没有重启、切配置、替换 Qt 或设备端修改。实机性能与物理精度待 EgoHalo 接入后验收。证据：`~/workspaces/insight_capture_tests/egohalo_pipeline_20261027/`；[候选实现及边界](https://github.com/NUSNiuMu/insight-capture-dashboard/blob/perf/egohalo-mapping-pipeline/docs/EGOHALO_MAPPING.md)。
+
 ## 2026-10-26 · Qt 录制前置条件与起录反馈
 
 **提交**：[`62f909a`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/62f909a)（`feat/egohalo-native`）。

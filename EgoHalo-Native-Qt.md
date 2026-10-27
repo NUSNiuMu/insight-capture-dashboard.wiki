@@ -2,6 +2,14 @@
 
 当前候选分支为 [`feat/egohalo-native`](https://github.com/NUSNiuMu/insight-capture-dashboard/tree/feat/egohalo-native)，不是已合并的客户发布。完整说明见 [EGOHALO_NATIVE.md](https://github.com/NUSNiuMu/insight-capture-dashboard/blob/feat/egohalo-native/docs/EGOHALO_NATIVE.md)。
 
+## 2026-10-27 · 隔离建图优化候选，保留现场展示
+
+独立分支 [`perf/egohalo-mapping-pipeline`](https://github.com/NUSNiuMu/insight-capture-dashboard/tree/perf/egohalo-mapping-pipeline)，提交 [`7f685d0`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/7f685d0)。本次没有合入 `feat/egohalo-native` 或修改现场 live config；`jetson-nx`、Insight9 地图与 Native 窗口继续运行。
+
+建图改为源域直接接收前置双目与 VIO，用独立进程和有界 IPC 输出完整校正对；通用 relay 继续预览/录制。新增三角化阶段计数、乱序拒绝、保留几何门限的 Insight3 置信度重试，以及不依赖新关键帧的 2 Hz 头部历史地图观测。72 项检查、隔离 ROS 传输/IDR 恢复、真实 mapper worker 和四 profile 构造通过。
+
+真实录制复核仍发现约 10.46 px 的校正纵向残差，明显高于 1.5 px 门限；缩窄视场未改善。当前只完成优化候选和诊断，EgoHalo 标定/图像链、实机吞吐、SuperGlue 接受率和物理精度尚未通过验收。测试不调用现场 GPU 服务。详见 [候选实现、验证与限制](https://github.com/NUSNiuMu/insight-capture-dashboard/blob/perf/egohalo-mapping-pipeline/docs/EGOHALO_MAPPING.md)。
+
 ## 2026-10-26 · Qt 录制前置条件与起录反馈
 
 **提交**：[`62f909a`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/62f909a)（`feat/egohalo-native`）。
