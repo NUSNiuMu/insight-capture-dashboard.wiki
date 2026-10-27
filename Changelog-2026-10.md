@@ -4,6 +4,16 @@
 
 ---
 
+## 2026-10-27 · Insight9 独立手机采集入口
+
+**提交**：[`a38e22a`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/a38e22a)（`feat/egohalo-native`）。
+
+- 新增 `/mobile` 手机页面，显示三相机图像/VIO、空间、备用存储、启停和保存状态。复用本机录制器，不依赖 Ego、语音任务或建图成功；输出独立 `insight9_mobile/` 目录。
+- 命令后台执行，断网/关页不取消录制和收尾；重复命令只执行一次，旧页面不能停止新的一条。修复空闲停止时的锁重入死锁。
+- 单路按需 WebRTC/H.264 预览，无图片回退。11 项针对性检查、12 项既有检查通过；真实浏览器启停/关页重连保存成功，三路预览实际解码。
+- 5.818 秒真实 MCAP 的三路图像各 175 帧、IMU 检查通过；一条 VIO 报缺失 3 条（0.52%），不宣称全部质量通过。用户随后调整硬件，头部相机离线时起录正确被阻止；按要求先部署，不继续录制。
+- 当前页面可通过同一 Wi-Fi 访问，未修改 Wi-Fi/热点/相机网络。详见 [Insight9 手机采集](Insight9-手机采集)。
+
 ## 2026-10-27 · EgoHalo 建图专用通道与几何诊断（未部署）
 
 **提交**：[`7f685d0`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/7f685d0)，独立分支 [`perf/egohalo-mapping-pipeline`](https://github.com/NUSNiuMu/insight-capture-dashboard/tree/perf/egohalo-mapping-pipeline)，没有合入现场展示分支。
