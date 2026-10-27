@@ -4,6 +4,14 @@
 
 ---
 
+## 2026-10-27 · 手机建图校准与定位状态
+
+**提交**：[`1ab396f`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/1ab396f)（`feat/egohalo-native`）。
+
+- 手机页新增“开始校准”和头部建图、左右手定位；复用现有接口，无新建图实现。区分 VIO 推算、未定位和已定位，重置请求受理不作为校准完成。
+- 缺图像/VIO、启动、录制和保存期间禁用按钮，后端拒绝录制/保存期间清图；仅采原始数据仍不要求地图就绪。
+- 2 项保护检查、3 项既有建图接口检查及模拟浏览器交互通过；实际手机尺寸页面加载正常，无 JS 异常，未发出现场重置或录制请求。已部署到当前 Jetson，刷新 `/mobile` 即可使用。见 [Insight9 手机采集](Insight9-手机采集)。
+
 ## 2026-10-27 · Insight9 独立手机采集入口
 
 **提交**：[`a38e22a`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/a38e22a)（`feat/egohalo-native`）。

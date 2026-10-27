@@ -17,3 +17,11 @@
 - 用户随后调整硬件、头部相机脱离 USB，页面正确禁止新起录；按用户要求先完成部署，不再启动额外现场录制。未切换 Wi-Fi、热点、相机网络或 profile。
 
 源码与详细边界：[手机采集说明](https://github.com/NUSNiuMu/insight-capture-dashboard/blob/feat/egohalo-native/docs/MOBILE_CAPTURE.md)。提交：[`a38e22a`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/a38e22a)。证据：`~/workspaces/insight_capture_tests/mobile_capture_20261027/`。
+
+## 手机建图与校准（2026-10-27）
+
+手机页新增“开始校准”、头部建图、右手定位、左手定位，直接复用现有建图 API。三路都满足状态条件时显示“三路全局定位就绪”；VIO 推算单独显示，不视为当前匹配地图。
+
+重新校准会清空现有地图和定位。图像/VIO 不全、启动、录制、保存期间按钮禁用，后端也拒绝录制/保存期间的重置。请求受理仅提示“校准已请求”，不宣称完成。原始数据采集仍不要求建图成功。
+
+2 项后端保护检查、3 项已有建图检查及手机交互模拟通过；页面覆盖请求成功/失败、繁忙锁定、缺相机、VIO 推算/离线、原始采集和多宽度布局。实际部署手机尺寸加载 HTTP 200、无 JS 异常、无 POST 请求，没有重置现场地图或新起录制。证据：`~/workspaces/insight_capture_tests/mobile_calibration_20261027/`。提交：[`1ab396f`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/1ab396f)。
