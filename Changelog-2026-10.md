@@ -4,6 +4,15 @@
 
 ---
 
+## 2026-10-27 · 多视角重三角化与重建录制输入补齐
+
+**提交**：[`28c5422`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/28c5422)（`feat/egohalo-native`）。
+
+- BA 使用跨关键帧左右像素重三角化初值，拒绝负深度、无穷远及视差角小于 0.5° 的轨迹；整体地标修正仍相对旧均值受原门限约束。
+- TF 按 child frame 汇总全部发布者；手机默认 32 话题，补齐头部双目与 CameraInfo、VIO 状态、地图特征/关键帧和两腕定位状态。实测双目约 20 Hz，新增数据约 14 MB/s。
+- 20 项检查与回归通过；6 组合成场景在相同 10 次求值预算下均通过新 BA；生产录制器在隔离域回读 32 话题、各图像 90 帧和完整测试 TF。已部署，手机页面/API 正常。
+- 当前真实双目采样几乎全黑，4 匹配、0 三角化点，不能宣称现场精度提升。用户需恢复可用双目/VIO、重建地图后重新采集。见 [重建图与数据复测](Insight9-重建图与数据复测)。
+
 ## 2026-10-27 · 地标身份关联与鲁棒自然特征定位
 
 **提交**：[`959d3ca`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/959d3ca)（`feat/egohalo-native`）。
