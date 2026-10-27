@@ -4,6 +4,14 @@
 
 ---
 
+## 2026-10-27 · 补充双目 fx／fy 内参
+
+**提交**：[`a6fb992`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/a6fb992)（`feat/egohalo-native`）。
+
+- 硬件手册 V1.2 第 7 页增加每目 544×640 对应的双目焦距：Insight9 fx=fy=306.2473 px、右手 Insight3 307.9021 px、左手 Insight3 307.4051 px，各设备左右目相同。
+- 重新核对六路实时 CameraInfo，K/P 焦距项及此前归档数据一致；说明校正图像使用 P、图像缩放需同步缩放内参，避免与工厂原始镜头参数混淆。
+- 13 页 PDF 几何、图像加载、焦距文本提取及更新页目视检查通过，无内容越界。见 [硬件说明手册](数采背包硬件说明手册)。
+
 ## 2026-10-27 · Insight9＋Insight3 相机分辨率与双目基线
 
 **提交**：[`742b190`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/742b190)（`feat/egohalo-native`）。
