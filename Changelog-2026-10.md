@@ -4,6 +4,14 @@
 
 ---
 
+## 2026-10-27 · 地标身份关联与鲁棒自然特征定位
+
+**提交**：[`959d3ca`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/959d3ca)（`feat/egohalo-native`）。
+
+- 修复同体素不同特征被平均：邻域描述子轨迹关联，每帧仅计一次观测，定位地图优先稳定地标；PnP 用 Huber 损失细化以降低阈值内错误匹配影响。
+- 23 项检查通过，生产 TensorRT 特征与已录图像的 109/109 查询定位成功。65–80 秒受控窗口的头部/B、A/B 相对位置 RMSE 分别 15.16→10.77 mm、16.84→12.91 mm；其余改善较小或基本持平，不宣称全部指标改善。
+- 测试用板平面提供深度，未原样重跑缺失左右目图像的原双目建图。地图更新中位耗时 16.3→57.5 ms，查询 16.1→18.0 ms。已在未录制、无活动地图时部署 mapper/localizer；当前缺有效头部位姿，端到端复测尚未完成。见 [三相机地图定位精度优化](三相机地图定位精度优化)。
+
 ## 2026-10-27 · 补充双目 fx／fy 内参
 
 **提交**：[`a6fb992`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/a6fb992)（`feat/egohalo-native`）。
