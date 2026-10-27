@@ -4,6 +4,14 @@
 
 ---
 
+## 2026-10-27 · 手机停止保护与重复逻辑精简
+
+**提交**：[`b14c6cb`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/b14c6cb)（`feat/egohalo-native`）。
+
+- 录制与建图分别轮询，修复建图请求失败也禁用停止按钮的问题；在录制器锁内核验停止请求的路径和模式，防止旧请求停止新录制。
+- 手机/桌面共用 WebRTC 信令，移除重复实现；命令编号只用一种算法，删除重复容量查询和校准保护的可选依赖分支，集中预检模式判断。必要的状态保护和原有存储策略保留。
+- 27 项 Python 检查、浏览器状态与错误流程、信令顺序和过期回调检查通过；两端均实际解码独立 H.264 测试流。已部署当前 Jetson，未触发现场录制或地图重置。详见 [Insight9 手机采集](Insight9-手机采集)。
+
 ## 2026-10-27 · 手机建图校准与定位状态
 
 **提交**：[`1ab396f`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/1ab396f)（`feat/egohalo-native`）。
