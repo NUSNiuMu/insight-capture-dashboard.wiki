@@ -4,6 +4,14 @@
 
 ---
 
+## 2026-10-27 · Insight9＋Insight3 相机分辨率与双目基线
+
+**提交**：[`742b190`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/742b190)（`feat/egohalo-native`）。
+
+- 硬件手册更新至 V1.1／13 页，第 7 页补充 Insight9 RGB 1088×1920、三台设备双目每目 544×640；内部双目基线分别为头部 100.16 mm、右手 34.86 mm、左手 34.95 mm。
+- 明确当前发布尺寸与传感器上限、内部双目基线与动态头手间距的区别，并保存原始 CameraInfo／TF 证据，便于复核。
+- 7 路实时图像尺寸与 CameraInfo 一致；TF 与投影矩阵推导基线一致。13 页 PDF 页码、中文参数、图片和版式检查通过，新增页目视检查通过；未启动录制或重启服务。见 [硬件说明手册](数采背包硬件说明手册)。
+
 ## 2026-10-27 · Cube 标记亚像素角点细化
 
 **提交**：[`2c67eeb`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/2c67eeb)（`feat/egohalo-native`）。
