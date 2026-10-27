@@ -4,6 +4,14 @@
 
 ---
 
+## 2026-10-27 · Cube 标记亚像素角点细化
+
+**提交**：[`2c67eeb`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/2c67eeb)（`feat/egohalo-native`）。
+
+- 为腕部 cube 标记启用亚像素角点，降低整数角点引入的位姿误差；不新增分支，不修改双面约束、外参或 EKF 参数。
+- 80 个含模糊与噪声的合成视角均通过：位置 RMSE 7.86 → 3.38 mm、角度 RMSE 0.569° → 0.440°；12 项几何与重置隔离回归通过。服务重启后确认检测参数为 SUBPIX。
+- 这不是三相机实测精度提升：现有 76 张头部抽样没有可接受的双面 cube 观测；独立测板方法对照仍得到约 11–13 mm 的固定窗口偏差。原测试报告保持不变。现场缺少有效头部位姿，端到端复测尚未完成。
+
 ## 2026-10-27 · Insight9 标定板精度评估与实时外参导出
 
 **提交**：[`b5a5167`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/b5a5167)（`feat/egohalo-native`）。
