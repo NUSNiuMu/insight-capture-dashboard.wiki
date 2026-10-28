@@ -4,6 +4,17 @@
 
 ---
 
+## 2026-10-28 · 亚像素双目、优化地标主定位与完整校准录制
+
+**提交**：[`5eb273b`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/5eb273bd9ba49a78925088556c157a5e3f3401b8)（`feat/egohalo-native`）。
+
+- 右目亚像素 LK 细化并做前后向检查，保留左目特征身份；定位地图只接收 BA 优化共享点，删除单参考帧定位路径。共识判据和 BA 整窗门限未更改。
+- 手机录制中允许校准，预检头部双目和相机参数，保存配置快照及校准重置时间；mapper 的 OpenBLAS/OpenCV 工作线程限制为 1。
+- 相关几何、主定位 worker、页面及接口检查通过；隔离域实际 MCAP 回读 32 话题及校准前后状态，完整测试 TF 与配置快照均保留。四包上游深度残差改善不作为整链路精度通过结论。
+- 现场 USB 主盘未接，按部署前既有 NVMe 备用路径恢复网页服务，页面保留备用存储提示；未改主盘配置。
+- 已部署指定四项，需重新建图校准。完整步骤见 [手机采集](Insight9-手机采集)，方法与边界见 [重建图与数据复测](Insight9-重建图与数据复测)。
+
+
 ## 2026-10-27 · 多视角重三角化与重建录制输入补齐
 
 **提交**：[`28c5422`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/28c5422)（`feat/egohalo-native`）。
