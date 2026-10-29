@@ -4,6 +4,16 @@
 
 ---
 
+## 2026-10-29 · LooperVIO 共享定位、EgoHalo 适配与旧栈清理
+
+**提交**：[`447ee5c`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/447ee5c039bcfb151a98edbe0bc510ba8c9c987f)（`feat/egohalo-native`）。
+
+- **做了什么**：以单一 LooperVIO C++ 核心和三路 ROS 适配器统一 Insight9/EgoHalo；保留多帧优化地标和地标身份，地图修正原子提交、位姿统一采样。补齐 EgoHalo 鱼眼输入和版本化 TF；清理旧 Python 定位、兼容入口和备用恢复路径，修复无效遮罩及媒体状态误报。
+- **为什么**：降低局部地图更新及异步纠偏引入的三设备相对定位不稳定，减少并行实现与隐式配置；中断恢复应完整验证并保留原始数据。
+- **如何验证**：54 项相关 pytest、7 项适配和 13 项链路测试通过；真实录制器 360 条测量消息完整；一静两动共 23,436 个位姿发布样本清理前后逐字段一致。记录四项既有断言失败，EgoHalo 合成几何检查不替代实测精度。
+- **部署**：当前 Jetson 已更新，仍使用 Insight9 profile；EgoHalo 接回后需新录制验证实际误差。详见 [LooperVIO 共享定位与 EgoHalo 适配](LooperVIO-共享定位与EgoHalo适配)。
+
+
 ## 2026-10-28 · 三相机当前视觉观测与完整协方差融合
 
 **提交**：[`2a5dcc9`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/2a5dcc9be14c61513e2527344d5c3836c870901a)（`feat/egohalo-native`）。
