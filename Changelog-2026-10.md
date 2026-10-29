@@ -4,6 +4,15 @@
 
 ---
 
+## 2026-10-29 · EgoHalo 完整录制与三设备静止定位实测
+
+**提交**：[`488d846`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/488d846a8a7aa935f406184fe01ba268703913b0)（`feat/egohalo-native`）。
+
+- **做了什么**：切换 EgoHalo profile 和设备 H.264 输出；补齐本地校正输入、腕部双目和定位诊断录制。静态 TF 接收保留各发布器的启动样本，完整包含 17 个外参帧；定位核心和测量门槛不变。
+- **为什么**：此前远端话题前缀会误滤本地产生的校正图，启动接收队列过小会遗漏部分锁存外参，导致离线包无法独立复算。
+- **如何验证**：30 项录制、7 项适配测试和实际 ROS 四发布器缓存验证通过；新录制保留完整参与者、合并 MCAP、三路一致的实际位姿时刻及约 30 Hz 原始图像。固定 4×4 小板静止测量，校准后约 62.23 秒、每组 1,832 个配对点，头—A、头—B、腕间位置 RMSE 分别为 0.92、0.55、0.68 mm。
+- **数据情况**：两路腕部图像无时间戳缺口；头部前置左目间隔估计缺 1 帧，编码参考连续。三路统一位姿共同缺少 38 个目标发布时刻，未补造输出。详见 [共享定位与 EgoHalo 适配](LooperVIO-共享定位与EgoHalo适配)。
+
 ## 2026-10-29 · LooperVIO 共享定位、EgoHalo 适配与旧栈清理
 
 **提交**：[`447ee5c`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/447ee5c039bcfb151a98edbe0bc510ba8c9c987f)（`feat/egohalo-native`）。
