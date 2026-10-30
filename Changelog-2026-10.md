@@ -4,6 +4,15 @@
 
 ---
 
+## 2026-10-30 · EgoHalo 八路原始图像录制
+
+**提交**：[`dcfc3e1`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/dcfc3e1)（`feat/egohalo-native`）。
+
+- **做了什么**：默认录制保留头部四路 H.264、两腕各两路 NV12，共八路原始图像；移除两路建图校正图像及标定参考图的录制。建图仍使用原有校正输入，CameraInfo、TF、VIO、统一位姿与定位状态保留。双端合包的共同有效区间、时间戳缺帧及完整性检查覆盖全部八路。
+- **验证与部署**：真实默认话题构造得到且仅得到八路图像，Jetson 侧四路腕部图像；实际 ROS 域查询八路均有发布者，手机状态接口和建图接口正常。确认两端未录制后重载 Dashboard，建图核心未重启。未新起录制，因此不将发布者检查视为零丢帧证明。
+- **H.264 边界**：本机单路 544×640 硬件编码探针通过；腕部仍为 NV12，未切换为四路实时编码。统一八路 H.264 还需验证四路并行编码与录制、建图、预览同时运行时的帧数及时间戳；Jetson 编码仅降低磁盘写入，不能减少腕部源端原始传输量。
+- **证据**：`/home/nvidia/workspaces/insight_capture_tests/eight_stream_contract_20261030/`。原始历史录制不变。
+
 ## 2026-10-29 · 小幅纠偏 EKF 与三路共同输出
 
 **提交**：[`6516d87`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/6516d87)（`feat/egohalo-native`，已部署）。
