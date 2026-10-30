@@ -4,6 +4,16 @@
 
 ---
 
+## 2026-10-30 · 八路 H.264 硬编录制与起录关键帧
+
+**提交**：[`ceefbb4`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/ceefbb4)（`feat/egohalo-native`，已部署）。
+
+- **做了什么**：头部四路保留 EgoHalo 原始 H.264；四路腕部 NV12 由独立 `recording-h264-encoder` 服务硬编为 Baseline H.264，每路 8 Mbit/s、无 B 帧，保留原始图像时间戳与 frame_id。默认包仅八路图像，定位和预览仍消费原始输入；没有软件编码回退。
+- **关键帧与停止**：四个编码器预热完成后才订阅输入；起录恢复 MCAP 写入后请求 IDR，并携带 SPS/PPS，合包从完整可解码关键帧计算共同区间。停止前等待当时已接收帧完成编码；队列溢出、时序回退或编码异常明确报错。本机 HTTP 控制避免 FastDDS/CycloneDDS 服务请求超时；编码统计随包保存。
+- **验证**：20 项双端录制/八路合包回归、11 项手机回归通过。真实手机页面连续录制两条，停止后分别约 8.87/6.72 秒保存成功，第二条可立即开始，未自动合包。随后手动合包，共同有效时长 64.633/19.804 秒；八路合计 20,539 帧全部完整解码，输入/输出时间戳与帧数逐一一致，合并包各路首帧均带完整 IDR/SPS/PPS；两条包四路腕部均约 30 Hz、内部缺帧为零。两条包及旧 NV12 话题选择通过回放检查。
+- **数据边界**：两条各有一处头部约 66.7 ms 原始采样间隔，Ego 导出原包已存在，编码参考序号连续，合包 CDR 一致；未更改或剔除。编码状态为累计计数，不以累计计数替代包内区间统计。两次录制期间本机测试浏览器预览持续播放，采样显示 CPU 负载较高；结果不作为任意负载下零丢帧保证。用户要求后已关闭测试浏览器，离线检查已结束，原任务已恢复；原始包保留，备用存储告警保留。
+- **证据**：`/home/nvidia/workspaces/insight_capture_tests/wrist_h264_switch_20261030/`，包括 `recording_quality.json`、`head_source_gaps.json`、`mobile_record_results.json`、回归日志及实际页面截图。无前端源码或定位算法修改。
+
 ## 2026-10-30 · EgoHalo 八路原始图像录制
 
 **提交**：[`dcfc3e1`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/dcfc3e1)（`feat/egohalo-native`）。
