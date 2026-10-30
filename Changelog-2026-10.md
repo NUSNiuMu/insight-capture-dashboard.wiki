@@ -4,6 +4,16 @@
 
 ---
 
+## 2026-10-30 · 三相机纠偏与源位姿平移跳变处理
+
+**提交**：[`5ddeaf1`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/5ddeaf1)（`feat/egohalo-native`，Jetson 定位服务已部署）。
+
+- **做了什么**：图像绑定 SDK 同曝光位姿；设备 UTC 不再叠加传输延迟。以相邻运动与 IMU 加速度范围识别超出现有 5 cm 边界的平移修订，在连续坐标中吸收偏移；不限制正常移动速度、不改写原始录制。可靠大重定位也使用现有平滑输出，旋转按相机间距离计入杠杆效应。
+- **修正错误**：视觉重算失败只拒绝观测，保留同一滤波器有效预测；只有滤波接受后才提交腕部查询缓存；地图点合并后追踪替换身份，避免未接受结果和丢失关联污染后续更新。没有新增停发、录制前门槛或覆盖率验收标准；新图像40内点、地图重算10内点沿用原值。
+- **验证**：五个新包使用冻结图像/特征对照，统计从校准完成后开始，共同输出时刻三组相对位姿的大幅相邻变化均下降；扣除实际运动输入后，额外纠偏单步变化从约73–298 mm降至8.3 mm以内。真实C++几何/缓存/重置、滤波连续性、强加速度/不等间隔、隔离ROS三路订阅测试通过。原始包保留；未运行浏览器预览。
+- **解释与现场**：上述变化不是定位RMSE，包含真实运动；平移修订使用运动模型，未补偿SDK旋转突跳，大修正平滑有过渡时间。离线未复现完整在线调度，也未把原1.89m事件称为旧版回放逐帧复现。手机HTTP200，新服务API与二进制指纹已核验；现场EgoHalo USB已断开、腕A NOT_INITED，部署后完整三真机动态录制尚未完成。
+- **证据**：`/home/nvidia/workspaces/insight_capture_tests/pose_epoch_fix_20261030/`，见`跳变修复对照.txt`、`paired_relative_steps.json`、`jump_comparison.json`、`deployment_state.json`与测试日志。
+
 ## 2026-10-30 · 八路 H.264 硬编录制与起录关键帧
 
 **提交**：[`ceefbb4`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/ceefbb4)（`feat/egohalo-native`，已部署）。
