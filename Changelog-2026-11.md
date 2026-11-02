@@ -1,5 +1,15 @@
 # Changelog 2026-11
 
+## 2026-11-02 · 配置切换自动联动服务
+
+**提交**：[`e8b8748`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/e8b8748)，已合入并推送 `main`，部署当前Jetson，最终保持 `jetson-nx-egohalo`。
+
+- **做了什么**：设备选择校验配置与采集状态，停止旧配置读取者后替换配置，按跨ROS域、校正与编码配置启停服务；普通启动、开机unit模板、镜像升级复用 `deploy/device_services.sh`。升级同时刷新Compose与宿主工具，保留现场配置/标定；发布支持两种Jetson头部配置。未增加定位路径或自动算法回退。
+- **保护与行为**：录制、保存或手机命令执行期间拒绝切换；后端运行但状态不可查询时停止操作。`--no-start` 供离线安装准备使用。保留现有可见USB/NVMe存储策略，切换保留模型推理进程。
+- **验证**：21项相关测试和8个隔离服务切换/升级场景通过，两份Compose及Bash语法检查通过。真实Jetson完成EgoHalo→Insight9→EgoHalo；专用服务按配置停启，手机设备及预览列表同步，推理进程未重启。两项原有全仓结构检查失败在基线已存在，未扩展到本次功能之外。
+- **边界**：头部EgoHalo前后均无图像/VIO输入，腕部输入新鲜，本次不宣称完整预览、录制或定位精度验收。未开启浏览器，未重新打包客户镜像；开机unit模板更新但现场未新增systemd服务。
+- **复核**：`/home/nvidia/workspaces/insight_capture_tests/device_profile_services_20261102/配置切换与服务联动验证.txt`、API/容器快照及测试日志。
+
 ## 2026-11-02 · 当前部署统一合入 main
 
 用户授权后，将 `feat/egohalo-native` 的43个后续提交快进合入 `main`，主线从 `c51314a` 更新到 `2031cb8`，已推送。生产目录切换至 `main`；前后均为同一 `2031cb8` 提交，源码内容不变，没有重启服务或切换设备配置。当前仍使用 `jetson-nx-egohalo`。
