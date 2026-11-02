@@ -1,5 +1,11 @@
 # Changelog 2026-11
 
+## 2026-11-02 · 删除六个历史专项分支
+
+按用户明确要求不归档，删除下列分支的本地及远端引用：`codex/jetson-hwdecode-poc`、`deploy/lite-779`、`experiment/preview-rendering`、`experiment/qt-live-frame-deadlines`、`feat/insight7-triple-camera`、`perf/egohalo-mapping-pipeline`。前两项原本仅有远端引用；其余本地引用同步删除。
+
+删除前核对工作区绑定与远端提交，远端删除带精确提交校验。旧 pipeline 工作区转为原提交的分离HEAD，保留文件和未提交内容；没有创建归档、标签或备份分支。未删除录制和设备配置，也未重启服务。当前仅保留 `main`、`feat/egohalo-native`、`hz-capture-v1-aruco` 三个不同名称的分支（本地2、远端3），运行版本仍为 `feat/egohalo-native` 的 `2031cb8`。
+
 ## 2026-11-02 · 无用代码清理合并部署与已合并分支删除
 
 **版本**：`feat/egohalo-native` 已从 `5ddeaf1` 快进到 [`2031cb8`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/2031cb8)，已推送云端。
