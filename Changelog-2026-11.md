@@ -1,5 +1,15 @@
 # Changelog 2026-11
 
+## 2026-11-02 · 无用代码清理合并部署与已合并分支删除
+
+**版本**：`feat/egohalo-native` 已从 `5ddeaf1` 快进到 [`2031cb8`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/2031cb8)，已推送云端。
+
+- **部署**：用户审查后授权合并部署。确认无录制、无保存任务后，重启 Dashboard 和 Python 定位服务；当前设备配置保持 `jetson-nx-egohalo`。本机通过源码挂载生效，没有重新打包客户发布镜像。
+- **验证**：相同提交已有87项相关测试通过；实际容器导入通过，健康、手机、录制、相机及建图接口正常，手机页面HTTP200。两路腕部输入新鲜；头部EgoHalo在部署前后均无图像/VIO，地图等待输入，未宣称完成三相机精度验证。
+- **分支**：删除已完整包含于部署分支的 `codex/cleanup-unused-code-20261102` 本地和远端引用，工作区分离HEAD保留文件。保留默认 `main`、当前部署分支及 `hz-capture-v1-aruco` 产品线；其余6个专项分支仍有独立提交而保留。现有本地6、远端9、同名去重9个分支。
+- **功能清单**：按分支列出产品能力与试验能力，区分当前部署与未合并工作；旧 `perf/egohalo-mapping-pipeline` 是旧栈试验，不作为当前新算法的线上能力。
+- **复核材料**：`/home/nvidia/workspaces/insight_capture_tests/cleanup_deploy_20261102/部署及保留分支功能清单.txt`，并附分支引用、独立提交分析和前后API快照。
+
 ## 2026-11-02 · 未引用代码清理（待审查，未部署）
 
 **提交**：[`2031cb8`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/2031cb8)，审查分支 `codex/cleanup-unused-code-20261102`。
