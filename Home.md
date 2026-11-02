@@ -47,6 +47,7 @@
 按月记录“做了什么、为什么、如何验证”。历史条目保留当时状态；如果功能后来
 撤销，以较新的条目和上述专题页为准。
 
+- [Changelog 2026-11](Changelog-2026-11)
 - [Changelog 2026-10](Changelog-2026-10)
 - [Changelog 2026-09](Changelog-2026-09)
 - [Changelog 2026-08](Changelog-2026-08)
