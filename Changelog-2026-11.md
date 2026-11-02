@@ -1,5 +1,15 @@
 # Changelog 2026-11
 
+## 2026-11-02 · Qt + 手机双入口与运行镜像精简
+
+**提交**：[`f470e97`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/f470e97)，已推送 `main` 并部署当前 Jetson；设备配置保持 `jetson-nx-egohalo`。
+
+- **做了什么**：移除电脑 Web 页面、Babylon、Firefox kiosk 和 Playwright/Chromium 镜像层，保留本地 Qt 与手机页共用后端。两端提供任务管理、保存后手动合包；Qt 发布分发已编译客户端和独立运行库，镜像升级同步宿主客户端并保留现场配置。原生建图服务独立为最小 Ubuntu 运行镜像，不携带 ROS、Python、模型或编译器。
+- **体积**：同一机器 Docker 显示主镜像 **13.1 GB→11.0 GB**，建图镜像 **13.6 GB→129 MB**；推理镜像不变。共享层使这些数字不能相加作为释放磁盘量，未批量删除旧镜像与缓存。
+- **验证**：55 项相关测试、8 项配置/升级隔离测试通过；手机与 Qt 真实交互、手动合包、Qt 产物发布包装配/解压启动通过。最小建图镜像实际协议和位姿图检查通过；最终主镜像 CUDA、COLMAP3.9.1、硬件 H.264 编解码12/12帧及时间戳验证通过。部署后7个服务无重启，API/手机/模型资源正常，旧电脑页面404；现场 Qt 两路腕部均收到并绘制100帧以上，关闭测试客户端不影响后端。
+- **边界**：EgoHalo 头部部署前后均无图像/VIO，未录新包或宣称三设备精度验收；腕部约30Hz。USB未接入，保留可见NVMe提示。发布包装配验证中的Docker构建/保存为模拟，不表示已导出完整客户镜像压缩包。未修改定位算法。本次构建复用现有相同COLMAP3.9.1产物；干净工厂构建仍按Dockerfile编译。
+- **复核**：`/home/nvidia/workspaces/insight_capture_tests/qt_mobile_cleanup_20261102/精简与部署验证.txt`、镜像元数据、测试日志和部署快照。
+
 ## 2026-11-02 · 配置切换自动联动服务
 
 **提交**：[`e8b8748`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/e8b8748)，已合入并推送 `main`，部署当前Jetson，最终保持 `jetson-nx-egohalo`。
