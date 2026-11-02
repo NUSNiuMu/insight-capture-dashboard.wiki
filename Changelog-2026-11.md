@@ -1,5 +1,11 @@
 # Changelog 2026-11
 
+## 2026-11-02 · 当前部署统一合入 main
+
+用户授权后，将 `feat/egohalo-native` 的43个后续提交快进合入 `main`，主线从 `c51314a` 更新到 `2031cb8`，已推送。生产目录切换至 `main`；前后均为同一 `2031cb8` 提交，源码内容不变，没有重启服务或切换设备配置。当前仍使用 `jetson-nx-egohalo`。
+
+删除已完整合并的 `feat/egohalo-native` 本地及远端引用，不归档。现在只保留 `main` 与另一产品线 `hz-capture-v1-aruco`（本地main，远端两条）。同一部署提交已有87项相关测试通过；此次只更新分支归属，无新代码变更。设备配置选择与Compose服务自动联动、发布打包支持多配置仍是后续事项，本次未修改。
+
 ## 2026-11-02 · 删除六个历史专项分支
 
 按用户明确要求不归档，删除下列分支的本地及远端引用：`codex/jetson-hwdecode-poc`、`deploy/lite-779`、`experiment/preview-rendering`、`experiment/qt-live-frame-deadlines`、`feat/insight7-triple-camera`、`perf/egohalo-mapping-pipeline`。前两项原本仅有远端引用；其余本地引用同步删除。
