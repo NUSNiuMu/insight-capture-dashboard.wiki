@@ -1,5 +1,16 @@
 # Changelog 2026-11
 
+## 2026-11-02 · 按审查清理可选功能，统一单 MCAP 与手动回放准备
+
+**提交**：[`e8d9c63`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/e8d9c63)、[`cd08b1e`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/cd08b1e)，已推送 `main` 并部署当前 Jetson，配置保持 `jetson-nx-egohalo`。
+
+- **删除**：UMI Zarr/LeRobot、夹爪追踪与开合提取、设备骨架叠加、固定检测位、Lite/Lite779、自定义组合包/SQLite/多文件分包兼容、稠密地图/RViz、OpenClaw、假位姿；清理对应API、Qt入口、配置、文档及专用依赖。保留WiLoR、COLMAP、在线SuperGlue/LooperVIO、定位遮罩、固定离线语音和设备CLI。宿主捕获插件绑定与项目缓存同步清理，其他OpenClaw插件保留；已运行语音服务重启加载新代码。
+- **格式与触发**：每条录制一个标准MCAP，内部多Chunk，保留metadata.yaml和任务元数据；EgoHalo两端原始暂存仍手动合成一个MCAP。移除回放后台队列与自动触发，Qt点击“准备并回放”后才生成缓存。原录制文件未删除、迁移或转换；现场相机配置和其余调参保留。
+- **已完成验证**：182项回归、8项配置/升级隔离测试、Qt八入口、手机交互和发布包装配通过；真实合成MCAP内2个Chunk，手动准备、fast/deep检查与双端合包后CDR一致性通过，旧格式拒绝。最终镜像CUDA/FP16、COLMAP、NVJPEG、H26412/12帧及时间戳通过；部署后API正常、删除接口404、Qt两路腕部各绘制150帧以上。发布包装配中的Docker构建/保存为模拟，不表示已导出客户镜像压缩包。
+- **部署**：7个服务运行、未发生容器重启；主镜像Docker显示11.0GB→10.8GB，原生建图129MB未改。复用SHA256核验后的相同COLMAP/WiLoR产物完成本次构建，工厂Dockerfile仍保留固定版本获取流程。定位算法源码未改。
+- **现场与停止点**：头部EgoHalo原本无输入；部署后腕部A图像正常但VIO未到，新旧镜像独立订阅8秒均A0条/B795条，尚未确定设备或DDS端原因。用户要求不再验证，已停止进一步检查和录制；未进行定位精度验收或后续音频测试。
+- **记录**：`/home/nvidia/workspaces/insight_capture_tests/feature_cleanup_20261102/功能清理与单MCAP验证.txt`、执行清单、镜像/构建材料指纹与已完成测试日志。
+
 ## 2026-11-02 · Qt + 手机双入口与运行镜像精简
 
 **提交**：[`f470e97`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/f470e97)，已推送 `main` 并部署当前 Jetson；设备配置保持 `jetson-nx-egohalo`。
