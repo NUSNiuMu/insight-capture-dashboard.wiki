@@ -1,5 +1,16 @@
 # Changelog 2026-11
 
+## 2026-11-03 · Qt 中文、手机英文与单网卡采集热点
+
+**提交**：[`9428a1f`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/9428a1f)，已推送 main，当前 Jetson 的源码、Qt 程序、手机页面和主机热点配置已更新；未重打原 v2.1.0 单文件升级包。
+
+- Qt 七个页面的导航、状态、结果、对话框与常用术语统一中文；手机采用英文、系统字体、浅灰背景与白色卡片，保留共用录制、录制中校准、手动回传合包链路。
+- 七页真实 Qt 控件通过隔离 API / Xvfb 测试，覆盖任务新增/编辑/进入、评分、优化启停、话题录制、设置与删除确认。手机 11 项接口回归通过；真实 Chromium 完成任务、起录、录制中校准、保存、手动回传和结束任务操作，320/390/768 像素布局正常。隔离输入不等同于三机现场采集。
+- Jetson RTL8822CE 原驱动只启用一个接口。用完全同版本 R36.4.3 官方源码开启双接口，实际加载后同时运行 DEEP-RD 上网与 JETSON_CAPTURE_3189C2 热点；NetworkManager shared 使用 iptables 提供 DHCP/DNS/NAT。系统服务和联网事件同步热点信道，原驱动仅留安装备份，没有运行时换驱动回退。
+- 真机 OnePlus HD1910 从热点获得 10.77.0.170，网关和 DNS 为 10.77.0.1，Android 标记 Wi-Fi VALIDATED；访问 Jetson、外网 IP 和域名均通过。热点下 Insight9 1088×1920 预览约15fps，14秒内解码帧12→194，页面无脚本错误。测试不是借用手机蜂窝网络。
+- 当前只有 Insight9，未进行新的三机实录/校准。没有连接物理显示器，Qt 最终屏幕显示待补测；Xvfb 的 CUDA/GL 互操作异常不能归为实际显示结果。热点服务已启用并启动成功，未重启 Jetson 验证开机恢复。
+- 使用说明：[单网卡采集热点](https://github.com/NUSNiuMu/insight-capture-dashboard/blob/main/docs/CAPTURE_HOTSPOT.md)。证据：`~/workspaces/insight_capture_tests/ui_hotspot_20261103/validation-summary.json`、真机截图和网络/界面日志。
+
 ## 2026-11-03 · 修复手机预览首次冷启动失败
 
 **提交**：[`700984a`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/700984a)，已推送 main 并更新当前 Jetson 手机静态页面，无需重启后端。
