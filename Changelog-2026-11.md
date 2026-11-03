@@ -1,5 +1,14 @@
 # Changelog 2026-11
 
+## 2026-11-03 · Release 收敛为单文件离线升级
+
+**提交**：[`24a5d02`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/24a5d02)，已推送 `main`。
+
+- 发布脚本统一保存 Dashboard、LooperVIO、SuperGlue 三个镜像，连同当前更新器封装为单个 `insight-dashboard-v2.1.0.run`。客户只需 `bash insight-dashboard-v2.1.0.run /原安装目录`，无需手动解压或分别加载依赖。
+- 保留旧 Release 一次性迁移、配置/标定与原始数据，删去外部依赖压缩包发现逻辑；安装临时文件结束后清理。升级说明只保留准备事项、一条命令和目录含义。
+- 6 项自解包/打包测试和 10 项服务/升级回归通过，包括含空格路径、错误传播、损坏载荷、帮助命令、三镜像单次导出、旧配置与可选语音失败。真实交付文件另行校验内置更新器、三个镜像标签与 gzip 完整性。
+- 重新构建主镜像末端应用层以携带最新升级器。此次只修改部署和交付工具，未重启正在运行的采集/定位服务。以单文件交付替代此前三个压缩包。
+
 ## 2026-11-03 · 清理遗留功能、独立位姿发布及旧 Release 升级适配
 
 **提交**：[`a677a49`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/a677a49)、[`9fb4507`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/9fb4507)，已合入并推送 `main`，当前 Jetson 已部署 v2.1.0，配置保持 `jetson-nx-egohalo`。
