@@ -1,5 +1,12 @@
 # Changelog 2026-11
 
+## 2026-11-03 · 原始 Release 到单文件安装器的真实升级验证
+
+- 暂停当前采集服务，在独立目录和 Compose 项目使用原始 v2.0.8 发布包、原始 `update.sh`、原始 Dashboard 与推理镜像实际安装，4 个旧版服务成功运行。
+- 原样执行交付的 `insight-dashboard-v2.1.0.run` 升级，没有模拟 Docker/HTTP。新版手机/API、原生核心与推理服务正常，安装到宿主机的 Qt 在私有显示器上连接真实后端启动成功。
+- 自定义外参、ROS 域219、操作员、任务、.env及独立现场配置保留；旧镜像生成的标准 MCAP 与 metadata 哈希不变，30 条 ROS 消息完整读取；缺少可选语音资源时提示后继续。复用了同机复制到独立测试卷的 GPU 引擎缓存。
+- 验证后停止测试容器并清理专用卷，恢复原 EgoHalo 7 个服务，生产配置哈希和原保存任务状态一致。测试目录及完整日志在 `/home/nvidia/workspaces/insight_capture_tests/release_upgrade_e2e_20261103/`；本次无需修改升级器或重新发布文件。
+
 ## 2026-11-03 · Release 收敛为单文件离线升级
 
 **提交**：[`24a5d02`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/24a5d02)，已推送 `main`。
