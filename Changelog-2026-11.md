@@ -1,5 +1,17 @@
 # Changelog 2026-11
 
+## 2026-11-03 · 清理遗留功能、独立位姿发布及旧 Release 升级适配
+
+**提交**：[`a677a49`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/a677a49)、[`9fb4507`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/9fb4507)，已合入并推送 `main`，当前 Jetson 已部署 v2.1.0，配置保持 `jetson-nx-egohalo`。
+
+- **清理**：删除 WiLoR、系统医生、通用设备维护 CLI、单相机 ChArUco 工具、未用稠密双目模块及 Torch 对照/兼容入口；删除 Torch 等主镜像依赖。在线 SuperGlue/LooperVIO、COLMAP、必要开机网络/时钟工具、离线语音保留。JPEG 与回放视频采用既定硬件单路径，不再生成 Native/WebRTC 隐藏备用 JPEG。默认定位遮罩 20%→0。
+- **三路输出**：改为每路根据实际可用 VIO 独立发布，保存同一 30 Hz 时间点的共享纠偏快照；一台缺帧不再拖停其余设备。延迟到达的位姿采用该时间点对应的地图变换，避免错用更新后的变换。SDK 跟踪异常时清除定位状态的策略仍未修改。
+- **旧 Release 升级**：新增安装阶段一次性迁移，运行时保持当前单一配置格式。v2.0.6/v2.0.7/v2.0.8 的实际镜像配置均已用新镜像迁移并通过 Compose 检查；补齐 mapping、迁移 post_processing→runtime、任务/会话索引，保留 .env、设备外参和原始录制，修改前自动备份。新更新器支持 `--install-dir` 指向旧目录；不按旧版本号拒绝升级，可选语音失败提示后继续。必须从新部署包启动更新器；老更新器仍引用已删除工具。推理镜像包在主包旁边时一并加载；稳定旧健康探针路径链接到同一规范模块，没有第二套实现。
+- **验证**：156 项回归、14 项独立位姿验证、6 项硬件媒体路径模拟检查、5 项配置迁移及 10 项服务/更新器测试通过。真实主镜像 NVJPEG、H.264 12 帧硬编硬解和时间戳、COLMAP 3.9.1 通过；新 TensorRT worker 现有引擎缓存校验、预热和探针通过。Qt 六个工作页面和空间视图在隔离模拟后端验证；实际发布包解压启动器通过。实际归档已生成，包含 Dashboard+同版本原生核心、单独推理镜像、新升级部署包。
+- **构建**：主镜像 Docker 列示 10.8GB→4.09GB，原生核心129MB未改，推理镜像2.13GB。复用与旧源码/编译配置核对一致的 COLMAP 二进制、相同 ONNX/TensorRT/CUDA 库完成本机构建，工厂 Dockerfile 仍可完整构建。打包时复用这批已验证镜像与 Qt 产物，未重复编译。
+- **现场**：7个容器运行且无重启，建图核心与推理健康；/healthz、/mobile、录制及定位 API 正常，WiLoR API 404。原保存会话保持不变。当前没有新相机定位输入、地图点仍0，与部署前一致，本次没有新增精度测量。USB采集盘缺失仍明确显示NVMe备用存储；未连接USB音频设备使可选语音服务不可用，不影响手机/Qt入口。
+- **交付**：`/home/nvidia/insight-capture-dashboard/release/INSTALL-UPGRADE-v2.1.0.md`、三个 `.tar.gz`、`SHA256SUMS-v2.1.0.txt`；验证和构建证据在 `/home/nvidia/workspaces/insight_capture_tests/deploy_prune_20261103/`。
+
 ## 2026-11-02 · 按审查清理可选功能，统一单 MCAP 与手动回放准备
 
 **提交**：[`e8d9c63`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/e8d9c63)、[`cd08b1e`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/cd08b1e)，已推送 `main` 并部署当前 Jetson，配置保持 `jetson-nx-egohalo`。
