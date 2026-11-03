@@ -1,5 +1,14 @@
 # Changelog 2026-11
 
+## 2026-11-03 · 修复手机预览首次冷启动失败
+
+**提交**：[`700984a`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/700984a)，已推送 main 并更新当前 Jetson 手机静态页面，无需重启后端。
+
+- 根因已复现：预览进程空闲45秒退出，首次请求触发懒启动；旧页面只读取一次就绪状态，把启动中误判为失败。旧版实际手机冷启动报“服务未就绪”，随后worker已健康，页面仍没有视频连接。这解释了此前预热后测试能播放、正常首开却失败。
+- 改为在同一路WebRTC连接前等待服务就绪，显示启动状态；限定等待时间并保留明确错误。取消、切换相机时旧请求不再连接，没有备用图片或其他传输路径。
+- OnePlus HD1910 的 Chrome 和自带 Heytap 浏览器均确认worker已完全退出后首开成功；Chrome短测1088×1920、138帧解码，2帧丢弃、16个RTP丢包，未声明零丢帧。Heytap首开画面已截图保存；未起录或做定位精度测试。
+- 6项生命周期检查通过；证据在 `~/workspaces/insight_capture_tests/mobile_insight9_preview_20261103/cold-start-result.json`、`冷启动对照.md` 和截图。只改页面启动等待，定位、录制和编码未改；现有v2.1.0单文件升级包未重新构建。
+
 ## 2026-11-03 · Insight9 手机预览恢复与真机检查
 
 **提交**：[`349b53f`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/349b53f)，已部署当前 Jetson，配置为 `jetson-nx`。
