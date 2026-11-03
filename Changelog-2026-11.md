@@ -1,5 +1,14 @@
 # Changelog 2026-11
 
+## 2026-11-03 · 补齐异常提示语言并验证热点自动恢复
+
+**提交**：[`ccc09b4`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/ccc09b4)，已更新当前 Jetson 源码、手机静态页面和 Qt 程序/运行库。
+
+- Qt 将官方 Qt Base / QML 中文翻译直接嵌入程序；不要求目标机额外安装语言包。真实拒绝连接场景中，旧版提示 `Connection refused`，新版为“连接被拒绝”；补齐任务审核状态/作废原因的中文显示，七页导航通过。
+- 手机补齐三个常见手动合包错误的英文说明，已验证列表中的错误和操作失败提示均为英文。任务→录制→录制中校准→保存→合包→结束任务流程及320/390/768布局再次通过，资源版本已更新。
+- 真实断开 DEEP-RD 后重新连接，没有手动重启热点，系统在约9秒内恢复 AP 和 NAT。手机重新选择采集热点后网关与域名访问均通过，Insight9 视频连续更新、约15fps。Android 可能在断开期间选择其他已保存的网络，不能把这误称为自动保持原热点。
+- 未重启 Jetson、未重打旧升级包；三机实录与物理屏幕显示仍待设备条件恢复。证据为 `ui_hotspot_20261103/` 下的 `qt-framework-translation.json`、`qt-take-translation.json`、`mobile-followup-result.json`、`uplink-reconnect.log` 与手机视频统计。
+
 ## 2026-11-03 · Qt 中文、手机英文与单网卡采集热点
 
 **提交**：[`9428a1f`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/9428a1f)，已推送 main，当前 Jetson 的源码、Qt 程序、手机页面和主机热点配置已更新；未重打原 v2.1.0 单文件升级包。
