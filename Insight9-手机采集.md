@@ -58,3 +58,7 @@
 - 现场腕部配置为持续向 Jetson 校时，保留原有 NTP 门槛。没有通过删除时钟检查绕过起录限制。
 
 验证脚本和证据：`~/workspaces/insight_capture_tests/mobile_egohalo_20261029/`。
+
+## 2026-11-03 · Insight9 真机预览
+
+默认预览优先选择头部相机，腕部无图像时直接显示连接提示。OnePlus HD1910 的 Chrome 与自带 Heytap 浏览器均已实际播放 Insight9；Chrome 约15fps，209帧解码、丢帧0，Heytap 关闭重开正常。此次恢复经过空闲后端重启、页面刷新及连接重建，原失败的连接日志未捕获，根因尚未确认。没有新增图片回退；当前发布安装包尚未重打。

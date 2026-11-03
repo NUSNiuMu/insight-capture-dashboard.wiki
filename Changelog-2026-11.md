@@ -1,5 +1,14 @@
 # Changelog 2026-11
 
+## 2026-11-03 · Insight9 手机预览恢复与真机检查
+
+**提交**：[`349b53f`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/349b53f)，已部署当前 Jetson，配置为 `jetson-nx`。
+
+- 按头部设备优先排列手机预览选项，保留头部多视角顺序；离线相机立即提示无图像输入，更新页面资源版本。复用原 WebRTC 硬编链路，没有增加图片回退或修改录制、定位算法。
+- 实际 OnePlus HD1910 经 Wi-Fi 使用 Chrome 播放 Insight9 1088×1920：约15fps、209帧解码、解码丢帧0、RTP丢包0。自带 Heytap 浏览器同样显示实时画面，关闭重开通过；不是只在 Jetson 本机播放验证。
+- 本次重启空闲后端并刷新页面、重建预览连接后恢复。此前失败时的连接状态未捕获，初始根因未确定，不能据此判定浏览器不兼容。腕部当前无图像输入，未进行新录制或三设备精度测试。
+- 证据：`~/workspaces/insight_capture_tests/mobile_insight9_preview_20261103/`。已传出的 v2.1.0 单文件升级包未重新构建，本条变更只更新源码与当前运行实例。
+
 ## 2026-11-03 · 升级成功后清理旧 Release，并完成真实复测
 
 **提交**：[`aa2492d`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/aa2492d)，当前单文件 `insight-dashboard-v2.1.0.run` 已更新。
