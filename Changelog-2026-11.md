@@ -1,5 +1,14 @@
 # Changelog 2026-11
 
+## 2026-11-03 · 升级成功后清理旧 Release，并完成真实复测
+
+**提交**：[`aa2492d`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/aa2492d)，当前单文件 `insight-dashboard-v2.1.0.run` 已更新。
+
+- 升级器验证新后端和所需容器的运行、健康及镜像版本后，清理未被容器引用的旧正式 Dashboard/LooperVIO 镜像和被替换的无标签推理镜像。清理安装目录、其 release/ 和当前安装器目录中的已知旧版本发布包；当前安装器、配置、标定、录制数据及无关文件保留。失败时保留旧版本，移除原 `--rollback` 入口；没有新增自动回退。清理记录写入安装目录 `.upgrade-cleanup.json`。
+- 停止旧容器时覆盖全部 Compose profiles。清理遇到权限/引用等问题会明确记录，不把已启动的新版本判为升级失败。
+- 10项清理边界、10项服务/升级、6项单文件安装器测试通过；真实使用原始v2.0.8安装后执行新.run，删除v2.0.8 Dashboard及旧推理镜像、3个旧包文件。被额外容器引用的v2.0.6/v2.0.7镜像保留，当前安装器和无关文件保留；任务/外参/操作员等保留，MCAP及metadata哈希不变，30条消息完整读取，手机/API/Qt启动正常。
+- 结束后已恢复EgoHalo的7个生产服务，生产配置哈希与保存状态一致。测试使用独立交付目录，原始发布文件作为复测素材保留在范围之外；证据在 `/home/nvidia/workspaces/insight_capture_tests/release_cleanup_20261103/`，结果见 `升级清理验证结果.md` 和 `e2e/result.json`。
+
 ## 2026-11-03 · 原始 Release 到单文件安装器的真实升级验证
 
 - 暂停当前采集服务，在独立目录和 Compose 项目使用原始 v2.0.8 发布包、原始 `update.sh`、原始 Dashboard 与推理镜像实际安装，4 个旧版服务成功运行。
