@@ -1,5 +1,16 @@
 # Changelog 2026-11
 
+## 2026-11-04 · Optimize 支持实际录制的 MCAP 与 H.264
+
+**提交**：[`abe63cc`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/abe63cc)，已更新当前 Jetson 后端、Qt 源码与程序并推送 main；未生成升级包。
+
+- 原失败包使用标准MCAP，旧外部提取脚本却固定SQLite，触发“file is not a database”；同时图像提取不支持当前H.264，Qt又从现场设备配置生成选项，导致EgoHalo旧录制在Insight9现场配置下选择不存在的彩色流。现在使用仓库已有MCAP读取器和硬件H.264解码器，按包内元数据列出设备与图像流，复用原始/JPEG/PNG解码；取消SQLite提取路径和现场配置兜底。
+- 所选流的CameraInfo和TF均取自同一包，将SDK VIO换算到其光心，按实际解码尺寸缩放内参。校正图、原始鱼眼和常规畸变各使用对应COLMAP模型。缺少TF时说明具体帧；早期缺少腕部TF的包不会借用当前设备外参。运行目录按录制、设备、流命名，结果读取不再固定彩色目录。
+- 启动与停止等待移至工作线程；进度识别实际的`stdbuf`命令。模拟400ms停止等待期间，其他HTTP请求约3ms。真实Qt在隔离服务完成包内EgoHalo/Insight3选择、H.264左右目切换、Run/Stop和轨迹加载；当前设备配置为Insight9时仍正确列出EgoHalo录制输入。
+- 原失败包 `egohalo_4x4_static_20261029_take_0010_20261030_114327` 已实际完成全流程：4417个光心VIO位姿、215张H.264图像；COLMAP注册210/215张。复用的既有导出工具按原规则过滤7个离群位姿，导出203点；Sim3关联199点，实体Qt成功加载2000个显示VIO点与203个重建点。COLMAP工具记录约1954秒（32.6分钟），保留实际耗时。结果是离线重建流程验证，实时校准问题见本页独立诊断条目。
+- 另验证Insight9 JPEG与腕部原始图像、EgoHalo鱼眼内参、已知90度旋转下的光心杠杆变换、错误输入/缺包响应、实际重启后的输入接口和结果读取。原始MCAP未改写。临时Qt/Xvfb/私有API均已停止，生产Qt继续运行。
+- 证据：`~/workspaces/insight_capture_tests/optimize_failure_20261104/`，含原始失败、实包日志、最终状态、接口轨迹、实体Qt结果/曲线、隔离UI操作及部署校验。
+
 ## 2026-11-04 · 统一腕部定位的十点设置
 
 **提交**：[`0a2c161`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/0a2c161)，已更新当前 Jetson C++ 定位程序、ROS 适配器和 main；未生成升级包。
