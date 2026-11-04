@@ -1,5 +1,17 @@
 # Changelog 2026-11
 
+## 2026-11-04 · 录包复用实际 DDS 配置，修复 Qt 预览重建闪黑
+
+**提交**：[`9e742c2`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/9e742c2)、[`41c5e0b`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/41c5e0b)。当前 Jetson 已更新源码和 Qt 程序；未重建镜像或制作升级包。
+
+- 去掉录包专属 CycloneDDS 设置，后端初始化后将实际 RMW 标识传给子进程环境。录包和载荷探测继承同一域及通信配置；开发与发布 Compose 的原始图像编码服务也移除固定 CycloneDDS。没有新增尝试多种 DDS 的回退。
+- 修复前手机录制虽提示保存成功，两腕 SDK 话题实际均为零。8 秒 VIO 对照中，当前多 USB 网口场景的 CycloneDDS 仅一路有数据，Fast DDS 三路均有数据。这是当前环境发现/传输差异，不能概括为 CycloneDDS 不支持录制。
+- 修复后真实手机约 21.738 秒 MCAP 共 40775 条消息，两腕图像各 652 帧、头部彩色 652 帧，三路 VIO 为 2147/2156/2136 条。另用实体 Qt 录制约 13.6 秒，共同区间内独立订阅收到的 VIO 时间戳均在包中。156 项单元测试、11 项手机流程测试通过，Fast DDS/CycloneDDS 环境继承均覆盖。
+- 不再在图像订阅审计中虚报写入队列零丢失。实包图像/IMU 未发现缺帧；头部 VIO 仍约 98.26 Hz，相对既有 99 Hz 检查有约 0.74% 缺口，保留告警。独立订阅未发现录包额外遗漏，尚不能宣布源端及网络全程无损。
+- Qt 固定使用配置尺寸维护实时视频对象，避免预览缓存首次得到尺寸时三路一起销毁重建；未知尺寸也始终经 VIC 分离解码表面。受控旧版复现重建，修复后对象保持；实体桌面 35 秒截图观察无黑帧，三路代数不变。
+- 七个 Qt 页面及任务、录制互锁、设置、评分、Optimize、重启确认/取消、隔离条目删除完成交互检查。真实手机三路 WebRTC 均实际播放。USB 拔插/供电调整后腕部 B 自动恢复。
+- 当前现场两腕尚未全局定位，新包两腕全局位姿为零；手动回放准备明确失败为 `insight3_a has fewer than two pose samples`，未用 VIO 替代全局位姿。USB 音频及 EgoHalo 未连接，未计为硬件通过。复核详情与三段 QA 原包保存在 `~/workspaces/insight_capture_tests/full_function_validation_20261104/`，原任务和原有 49 包已恢复并核对。
+
 ## 2026-11-04 · Optimize 支持实际录制的 MCAP 与 H.264
 
 **提交**：[`abe63cc`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/abe63cc)，已更新当前 Jetson 后端、Qt 源码与程序并推送 main；未生成升级包。
