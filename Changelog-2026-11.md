@@ -1,5 +1,14 @@
 # Changelog 2026-11
 
+## 2026-11-04 · v2.1.1 单文件升级与固定兼容基线
+
+**提交**：[`a5d2208`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/a5d2208)。交付 `insight-dashboard-v2.1.1.run`，2,092,960,214 字节，SHA-256 `958b3a220f74f772172de2c74a24c0cfdcd4951c3997b50c771a229b6f2dee62`；只需 `bash insight-dashboard-v2.1.1.run /原安装目录`。
+
+- 使用原始发布镜像和安装器，分别实际安装 v2.0.6、v2.0.7、v2.0.8、v2.1.0，再执行同一个 v2.1.1 文件直接升级，四组均通过。旧版为 Insight9，v2.1.0 另覆盖 EgoHalo。未增加旧版运行兼容栈或版本拒绝门槛。
+- 验证设备配置、ROS domain、相机外参、操作员、任务、自定义标定、环境配置保留；旧安装下生成的 MCAP 与 metadata 哈希一致，30条ROS消息完整读取。安装后的真实 Qt 程序在私有 Xvfb 中连接成功，新英文手机页可访问。旧正式镜像和旧安装包按现有策略清理。另有25项迁移/服务/清理回归和完整包检查通过。
+- 验证在独立目录、ROS domain 219 和独立缓存进行；完成后恢复现场服务，生产配置哈希未变。升级包已传到用户本地并核对 SHA-256。证据保存在 `~/workspaces/insight_capture_tests/release_v2.1.1_20261104/`。
+- 按用户要求，**v2.1.1 固定为后续升级基线**。普通版本复用这次旧版兼容结果，仅检查构建产物、上一正式版到新版的基本升级及本次改动功能。只有升级器、配置迁移、安装布局、Compose、依赖或数据格式变化时，针对受影响旧版补测，不再每次重复全量历史版本矩阵。规则见仓库 `docs/DEPLOYMENT.md`。
+
 ## 2026-11-03 · 补齐异常提示语言并验证热点自动恢复
 
 **提交**：[`ccc09b4`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/ccc09b4)，已更新当前 Jetson 源码、手机静态页面和 Qt 程序/运行库。
