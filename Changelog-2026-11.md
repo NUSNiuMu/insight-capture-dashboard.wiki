@@ -1,5 +1,13 @@
 # Changelog 2026-11
 
+## 2026-11-04 · 手机预览随回放与后端重连恢复
+
+**提交**：[`8d3da62`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/8d3da62)。源码和手机静态页面已更新；未构建镜像或升级包。
+
+- 手机在桌面回放时明确暂停预览，返回 Live 自动重建同一路 WebRTC；页面隐藏、切换相机、关闭预览共用连接生命周期。
+- WebRTC 断开或停止出帧后自动重连，关闭预览会取消待重连。没有新增 JPEG 或其他传输回退。
+- 真实手机先打开头部1088×1920预览，再从实体 Qt Settings 点 Restart backend/OK；无需手动关闭重开，视频自动恢复并持续播放。再从 Qt Load/Live 切换，手机依次显示 Preview paused for desktop playback 与 Live，实测恢复后视频时间29.747秒。证据同 `functional_fixes_20261104/`。
+
 ## 2026-11-04 · 修复实体 Qt、手机与回放实际故障
 
 **提交**：[`0f74369`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/0f74369)。源码及实体 Qt 已更新；未重建发布镜像或升级包。
