@@ -1,5 +1,16 @@
 # Changelog 2026-11
 
+## 2026-11-04 · Native 英文界面、紧凑画布与建图启动时钟修复
+
+**提交**：[`38a50cb`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/38a50cb)、[`ddb18f6`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/ddb18f6)，已更新 main 及当前 Jetson 源码、Qt 程序与 ROS 定位服务。本次未重建镜像或升级包；按用户要求，全部修改结束后统一打包。
+
+- Native 七页导航、按钮、弹窗、状态与错误提示统一简洁英文，任务文字和路径保留用户输入；移除中文翻译资源依赖。七页真实 Qt 控件与任务、录制、评分、优化、设置、删除流程通过隔离 API 验证，拒绝连接场景显示英文 `Connection refused`。
+- 两路腕部上下排列，头部占相邻整列。按实际解码尺寸收紧画框，图像保持完整比例；直接预览没有 JPEG 尺寸时也能正确布局，更新尺寸不重建视频实例。实体 2560×1440 屏幕实测腕部画框宽约435像素、头部约622像素，3D区域由约760扩至1219像素。另覆盖Insight9、EgoHalo、尺寸尚未就绪三种布局及1280/1600宽度六种组合。
+- 建图停在0点的直接原因是时钟域：Insight9消息使用设备启动计时，旧 `SourceClock` 却固定偏移为0，预热100条即声明就绪，导致头部帧持续被重置时间门槛丢弃。现以初始接收差最小值建立并冻结设备到ROS时钟映射，状态如实报告方法；录制前NTP检查保持独立。没有增加重启看门狗或第二条定位路径。Qt状态同步使用当前 `map_match/confirmed` 字段，建图未完成时不再直接显示正常建图。
+- 旧新时钟对照验证UTC/启动计时、重置门槛、100样本预热及后续抖动不移动偏移。完整关闭再启动建图服务后产生92个地图点和头部位姿；第二轮启动遇设备断开，接回后在相同服务session、进程未重启的情况下自动恢复三路定位，取得约250个地图点。
+- 三路实机Pose在8秒观察中各收到219–221条消息，时间单调且落在共同30Hz网格，三路共有219个相同时间戳；实体Qt三路各有300个轨迹样本，视频持续更新约29–30fps。该检查验证输出与启动恢复，不代表新增定位精度评估。
+- 证据：`~/workspaces/insight_capture_tests/qt_english_layout_20261104/` 与 `mapping_clock_startup_20261104/`。后者保留设备断开期间的超时记录及接回后的恢复结果，未将缺设备阶段标为通过。
+
 ## 2026-11-04 · v2.1.1 单文件升级与固定兼容基线
 
 **提交**：[`a5d2208`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/a5d2208)。交付 `insight-dashboard-v2.1.1.run`，2,092,960,214 字节，SHA-256 `958b3a220f74f772172de2c74a24c0cfdcd4951c3997b50c771a229b6f2dee62`；只需 `bash insight-dashboard-v2.1.1.run /原安装目录`。

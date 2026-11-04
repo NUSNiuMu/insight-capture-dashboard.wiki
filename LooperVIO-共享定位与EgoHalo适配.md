@@ -1,5 +1,12 @@
 # LooperVIO 共享定位与 EgoHalo 适配
 
+## 2026-11-04 · 启动时钟映射
+
+当前 `SourceClock` 使用初始100个高频VIO样本的接收差最小值，将设备时间统一到ROS时间，随后冻结偏移。Insight9可使用设备启动计时，不能固定 `source_clock_offset_ns=0`；旧假设会使所有建图帧被误判为重置前数据。状态方法为 `initial_receive_delay_minimum`，与录制前NTP检查及硬件曝光同步分别处理。
+
+实机验证完整冷启动后恢复建图；设备晚接回后，在相同服务session内自动恢复三路定位与轨迹，未人工重启服务。详见 [2026年11月更新](Changelog-2026-11)。Native界面已统一英文，腕部上下排列，画框按实际视频比例收紧。两项修复均已更新当前Jetson；升级包等待全部修改完成后统一制作。
+
+
 更新日期：2026-10-29。源代码提交：[`447ee5c`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/447ee5c039bcfb151a98edbe0bc510ba8c9c987f)，分支 `feat/egohalo-native`。
 
 ## 当前实现
