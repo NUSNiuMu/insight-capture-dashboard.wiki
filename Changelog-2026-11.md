@@ -1,5 +1,17 @@
 # Changelog 2026-11
 
+## 2026-11-04 · 修复实体 Qt、手机与回放实际故障
+
+**提交**：[`0f74369`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/0f74369)。源码及实体 Qt 已更新；未重建发布镜像或升级包。
+
+- 三处任务下拉统一按任务 ID 保持选择，修复列表刷新后回到首项、编辑/启用作用于错误任务的问题。真实 Qt 新建、启用、修改任务并跨页复验；原任务及统计恢复。
+- H.264 回放直接使用现有 Jetson 硬件编码器，移除对已删除 `_video_writer` 的引用。真实 Tasks 的 Play 已准备并播放原 EgoHalo take 10，约164秒准备、160秒编码。缺少全局位姿的录制允许视频回放，明确标记缺失轨迹和覆盖率0，不用 SDK VIO 或零位姿补齐；真实 QA 包副本约30fps播放，并显示 `No global pose: insight3_a`。
+- 修复回放轨迹随当前位姿有效标记反复清空的问题，绘图结构只初始化一次。位姿缺口时保留历史轨迹及上一有效设备显示，标注 `Pose gap`，当前有效标记与统计保持缺失；实体 Qt 定位到原包14秒时三个模型及各69个历史点均保留。实时输入连接断开不再隐藏正在回放的模型。
+- Optimize Stop 与监视线程共享停止状态，用户主动取消最终为 Stopped；文件生成前 View log 禁用，完整日志限制在240px滚动区。真实界面 Run 经 VIO、图像提取进入 COLMAP 后 Stop，并实际打开日志、查看仍可达的结果按钮。
+- 手机在桌面回放期间显示 Desktop playback/Paused，提示返回 Live，不再把暂停输入误报为三机掉线。真实 USB 手机 Chrome 已查看该状态及恢复实时。
+- 本轮不以单元测试、模拟服务、虚拟屏或接口写请求替代按钮。QA包副本经 Recordings Delete/确认移除，正式录制库恢复原49包；源 QA 包仍在前轮归档目录。证据：`~/workspaces/insight_capture_tests/functional_fixes_20261104/修复与实机复验.md`、截图、动作记录和包清单。
+- 三机自然校准另做独立原图/旧包对照；候选匹配改动尚在验证，不把初始化成功率或静止离散度冒充定位精度。
+
 ## 2026-11-04 · 录包复用实际 DDS 配置，修复 Qt 预览重建闪黑
 
 **提交**：[`9e742c2`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/9e742c2)、[`41c5e0b`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/41c5e0b)。当前 Jetson 已更新源码和 Qt 程序；未重建镜像或制作升级包。
