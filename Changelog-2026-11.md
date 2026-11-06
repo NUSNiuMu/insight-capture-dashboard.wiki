@@ -1,5 +1,13 @@
 # Changelog 2026-11
 
+## 2026-11-06 · v2.1.3 单文件升级包
+
+- 交付 `insight-dashboard-v2.1.3.run`，2,215,331,651 字节，源码 `e66f46e`。新装默认 Insight9，升级保留现场 Insight9/EgoHalo 配置。包包含后端、原生建图、匹配服务与 Qt 运行产物，客户仅需一个文件。
+- 包含分路启动和 USB 重连处理、同一 3D 视图的未定位腕部 Local VIO 显示；移除离线语音及音量/试听入口，保留文字反馈和质量记录。优化日志按末尾 64 KiB 读取，进度按实际图像处理数量更新；手机刷新成功后清除旧刷新错误。
+- 在独立目录、ROS 域 218 和端口 18885 实际安装 v2.1.2，再执行新 `.run` 升级。设备配置、外参、操作员、任务、现场标定和 `.env` 保留；真实 MCAP 与 metadata 哈希不变，读回原有 30 条消息。旧语音文件清理、测试目录旧发布包清理、服务健康及安装后 Qt 连接均通过；当前运行环境的配置和容器镜像未变。
+- 110 个 Python 模块及 Qt 二进制与源码快照一致；原生构建中的 pose graph/geometric merge/wrist anchor 检查通过。包内更新器、完整 gzip 与三个运行镜像校验通过，未重复历史全版本矩阵。此隔离升级检查不使用现场相机测精度，也不表示已解决腕部 A 自行重启。
+- SHA-256：`b95464ff7391aa70b970726d2c2a53b3b214e1fc9a11be92c209fd3bf321c519`。证据：`~/workspaces/insight_capture_tests/release_v2.1.3_20261106/`。
+
 ## 2026-11-05 · 原 3D 显示未定位腕部 VIO，清理独立视图
 
 **提交**：[`2446c5e`](https://github.com/NUSNiuMu/insight-capture-dashboard/commit/2446c5e)，已合入 `main`，本机 Python/Qt 已部署；没有新升级包。
